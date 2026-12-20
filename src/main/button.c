@@ -6,6 +6,7 @@
 #include <string.h>
 #include <stdbool.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -26,9 +27,9 @@ typedef struct {
   uint32_t next_long_time;
 } debounce_t;
 
-int pin_count = -1;
-debounce_t * debounce;
-QueueHandle_t queue;
+static int pin_count = -1;
+static debounce_t * debounce;
+static QueueHandle_t queue;
 
 static void update_button(debounce_t *d) {
     d->history = (d->history << 1) | gpio_get_level(d->pin);
@@ -80,7 +81,7 @@ static void button_task(void *pvParameter)
                 ESP_LOGI(TAG, "%d UP", debounce[idx].pin);
                 send_event(debounce[idx], BUTTON_UP);
             } else if (debounce[idx].down_time && millis() >= debounce[idx].next_long_time) {
-                ESP_LOGI(TAG, "%d LONG", debounce[idx].pin);
+                ESP_LOGD(TAG, "%d LONG", debounce[idx].pin);
                 debounce[idx].next_long_time = debounce[idx].next_long_time + CONFIG_ESP32_BUTTON_LONG_PRESS_REPEAT_MS;
                 send_event(debounce[idx], BUTTON_HELD);
             } else if (button_down(&debounce[idx]) && debounce[idx].down_time == 0) {
@@ -109,7 +110,7 @@ QueueHandle_t pulled_button_init(unsigned long long pin_select, gpio_pull_mode_t
 
     // Configure the pins
     gpio_config_t io_conf;
-    io_conf.intr_type = GPIO_INTR_POSEDGE;
+    io_conf.intr_type = GPIO_INTR_DISABLE;   /* polled by button_task */
     io_conf.mode = GPIO_MODE_INPUT;      
     io_conf.pull_up_en = (pull_mode == GPIO_PULLUP_ONLY || pull_mode == GPIO_PULLUP_PULLDOWN);
     io_conf.pull_down_en = (pull_mode == GPIO_PULLDOWN_ONLY || pull_mode == GPIO_PULLUP_PULLDOWN);;
@@ -119,7 +120,7 @@ QueueHandle_t pulled_button_init(unsigned long long pin_select, gpio_pull_mode_t
 
     // Scan the pin map to determine number of pins
     pin_count = 0;
-    for (int pin=0; pin<=39; pin++) {
+    for (int pin=0; pin<GPIO_NUM_MAX; pin++) {
         if ((1ULL<<pin) & pin_select) {
             pin_count++;
         }
@@ -128,10 +129,17 @@ QueueHandle_t pulled_button_init(unsigned long long pin_select, gpio_pull_mode_t
     // Initialize global state and queue
     debounce = calloc(pin_count, sizeof(debounce_t));
     queue = xQueueCreate(CONFIG_ESP32_BUTTON_QUEUE_SIZE, sizeof(button_event_t));
+    if (!debounce || !queue) {
+        ESP_LOGE(TAG, "Out of memory");
+        free(debounce);
+        if (queue) vQueueDelete(queue);
+        debounce = NULL; queue = NULL; pin_count = -1;
+        return NULL;
+    }
 
     // Scan the pin map to determine each pin number, populate the state
     uint32_t idx = 0;
-    for (int pin=0; pin<=39; pin++) {
+    for (int pin=0; pin<GPIO_NUM_MAX; pin++) {
         if ((1ULL<<pin) & pin_select) {
             ESP_LOGI(TAG, "Registering button input: %d", pin);
             debounce[idx].pin = pin;

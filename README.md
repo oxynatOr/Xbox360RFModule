@@ -35,9 +35,11 @@
 
 | ESP | RF | Note |
 | --- | --- | --- |
+| GPIO 03 | | WS2812B data (2 LEDs) |
 | GPIO 04 | PIN-5 | SW1 |
-| GPIO 06 | TP15 | Clock |
-| GPIO 07 | TP16 | Data  |
+| GPIO 05 | | external button SW2 |
+| GPIO 06 | TP16 | Data  |
+| GPIO 07 | TP15 | Clock |
 | 3V3 | TP18 |  |
 | GND | TP10 |  |
 
@@ -50,7 +52,48 @@
 
 ### Installation
 
-CONFIG_FREERTOS_HZ=1000
+Build with ESP-IDF 6.1 (tested with v6.1.1) for the ESP32-C3. The required settings (target `esp32c3`,
+`CONFIG_FREERTOS_HZ=1000`, the OTA partition table, rollback) are in `src/sdkconfig.defaults` and are
+applied automatically when no `sdkconfig` exists yet. If you already have an `sdkconfig`,
+delete it once so the defaults are picked up.
+
+```sh
+cd src
+idf.py build flash monitor
+```
+
+The first flash after switching to the OTA partition table (`src/partitions.csv`, two slots of 960 KB,
+fits a 2 MB flash) has to be done over USB with `idf.py flash`. After that, updates can go through the
+web page.
+
+### Buttons
+
+After waking the module with SW1 or SW2, what happens depends on how long the button is held.
+The WS2812 LEDs show what releasing the button will do:
+
+| Hold | LEDs | Action |
+| --- | --- | --- |
+| short | off | Sync controllers |
+| ≥ 5 s | orange | Turn all controllers off |
+| ≥ 10 s | blue, blinking | Start maintenance mode |
+
+Both durations can be changed on the web page.
+
+### Maintenance mode
+
+The module opens a Wi-Fi access point and a web page:
+
+- Wi-Fi: `XboxRF-Setup`, password `xbox360rf` (change both on the page under *Einstellungen → Wartungsmodus*)
+- Page: http://192.168.4.1
+
+The page sends RF commands, shows the log, stores the settings in NVS and installs firmware updates
+(`build/360ti-RF-Modul.bin`). If a new firmware does not start properly, the bootloader switches back
+to the previous one. While maintenance mode runs, the LEDs breathe blue; it goes back to deep sleep
+after the idle time set on the page (default 5 min), on *Jetzt schlafen legen*, or when the button is
+held for the maintenance duration again.
+
+Opening `src/web/index.html` directly from disk runs the page in a demo mode with made-up values,
+handy for working on the layout without hardware.
 
 ## Roadmap
 
