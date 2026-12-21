@@ -1,0 +1,37 @@
+CONFIG_IDF_TARGET="esp32c3"
+
+# Poll rate for the RF clock does not depend on this any more, but 1 kHz keeps
+# button debouncing and delays precise.
+CONFIG_FREERTOS_HZ=1000
+
+# Flash layout with two OTA slots (see partitions.csv)
+CONFIG_ESPTOOLPY_FLASHSIZE_2MB=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+
+# A new firmware that does not come up boots the previous one again
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+
+# Wake up from deep sleep quickly, so a short button press is still running when the app starts:
+# skip the image check on wake-up (it still runs after power-on, reset and updates) and keep the
+# bootloader quiet
+CONFIG_BOOTLOADER_SKIP_VALIDATE_IN_DEEP_SLEEP=y
+CONFIG_BOOTLOADER_LOG_LEVEL_WARN=y
+
+# Smaller binary so two copies fit
+CONFIG_COMPILER_OPTIMIZATION_SIZE=y
+
+# Browsers send long headers
+CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024
+
+# Plain log lines for the web page
+CONFIG_LOG_COLORS=n
+
+# Only a WPA2 access point is used: leave out what is not needed (saves flash)
+CONFIG_ESP_WIFI_ENABLE_WPA3_SAE=n
+CONFIG_ESP_WIFI_SOFTAP_SAE_SUPPORT=n
+CONFIG_ESP_WIFI_ENTERPRISE_SUPPORT=n
+CONFIG_ESP_WIFI_ENABLE_WPA3_OWE_STA=n
+CONFIG_ESP_WIFI_ENABLE_SAE_PK=n
+CONFIG_ESP_WIFI_ENABLE_SAE_H2E=n
+CONFIG_LWIP_IPV6=n

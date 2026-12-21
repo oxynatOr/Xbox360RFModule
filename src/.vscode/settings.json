@@ -20,6 +20,7 @@
         "gpio.h": "c",
         "rfmodule.h": "c",
         "queue.h": "c",
-        "sdkconfig.h": "c"
+        "sdkconfig.h": "c",
+        "esp_ws28xx.h": "c"
     }
 }

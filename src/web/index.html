@@ -1,0 +1,2152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RF Module · Maintenance</title>
+<style>
+  :root {
+    --bg: #101312; --card: #191d1b; --line: #2a302d; --text: #e7ece9; --muted: #8d9792;
+    --accent: #3fbf5f; --accent-dim: #1f4a2b; --red: #e5484d; --amber: #f2a33a; --off: #2c322f;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { min-height: 100vh; display: flex; flex-direction: column; }
+  /* --- Header --- */
+  header { position: sticky; top: 0; z-index: 5; background: rgba(16,19,18,.94); backdrop-filter: blur(6px);
+           border-bottom: 1px solid var(--line); padding: 0 16px; display: flex; align-items: center; gap: 20px; min-height: 56px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 16px; white-space: nowrap; }
+  .brand svg { width: 24px; height: 24px; fill: none; stroke: var(--accent); stroke-width: 2.2; transition: stroke .2s; }
+  .brand.bad svg { stroke: var(--red); animation: alarm 1.6s ease-in-out infinite; }
+  @keyframes alarm { 50% { opacity: .45; } }
+  .brand small { color: var(--muted); font-weight: 400; margin-left: 4px; }
+  .tabs { display: flex; flex: 1; align-self: stretch; overflow-x: auto; scrollbar-width: none; }
+  .tabs button { background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0;
+                 padding: 0 14px; color: var(--muted); white-space: nowrap; }
+  .toolbar { display: flex; align-items: center; gap: 4px; }
+  .icon-btn { width: 38px; height: 38px; padding: 0; display: grid; place-items: center; background: transparent; border-color: transparent; }
+  .icon-btn:hover { background: #232825; border-color: var(--line); }
+  .icon-btn svg, .pill svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .icon-btn.sending svg { animation: spin .8s linear infinite; opacity: .6; }
+  .icon-btn.done { color: var(--accent); }
+  .ib-label { display: none; }
+  @media (min-width: 1100px) {
+    .toolbar .icon-btn { width: auto; display: inline-flex; gap: 8px; padding: 0 12px; font-size: 14px; color: var(--muted); }
+    .toolbar .icon-btn:hover, .toolbar .icon-btn.done { color: var(--text); }
+    .toolbar .icon-btn.done svg { color: var(--accent); }
+    .ib-label { display: inline; white-space: nowrap; }
+    .toolbar .icon-btn svg { width: 18px; height: 18px; }
+  }
+  .sep { width: 1px; height: 24px; background: var(--line); margin: 0 6px; }
+  .sleep-menu { position: relative; }
+  .pill { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; font-size: 14px; }
+  .pill b { font-variant-numeric: tabular-nums; }
+  .pill.low { border-color: #6b5226; color: var(--amber); }
+  .menu { position: absolute; right: 0; top: calc(100% + 6px); background: #1c211e; border: 1px solid var(--line); border-radius: 10px;
+          padding: 4px; min-width: 210px; box-shadow: 0 10px 30px rgba(0,0,0,.45); display: grid; }
+  .menu[hidden] { display: none; }
+  .menu button { background: transparent; border: 0; text-align: left; padding: 9px 12px; }
+  .menu button:hover { background: #2a302c; }
+  .alert { display: flex; align-items: center; gap: 14px; background: #2a1416; border: 1px solid #6b2a2c; color: #f3c9ca;
+           border-radius: var(--radius); padding: 14px 18px; margin-bottom: var(--gap); }
+  .alert[hidden] { display: none; }
+  .alert svg { width: 22px; height: 22px; flex: none; fill: none; stroke: var(--red); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .alert div { flex: 1; }
+  .alert b { color: #fff; }
+  /* --- Status: session line + sub tabs --- */
+  .sessionbar { display: flex; flex-wrap: wrap; gap: 10px 36px; padding: 2px 4px; }
+  .sessionbar > div { display: grid; gap: 2px; }
+  .sessionbar > div > span { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; font-weight: 600; }
+  .sessionbar b { font-weight: 500; display: flex; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; }
+  .meter.inline { display: inline-block; width: 80px; margin: 0; }
+  .meter.inline > span { display: block; height: 100%; background: var(--accent); }
+  .card-head { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 16px; margin: -6px 0 16px; border-bottom: 1px solid var(--line); padding-bottom: 0; }
+  .subtabs { display: flex; gap: 4px; align-self: stretch; }
+  .subtabs button { background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 10px 12px; color: var(--muted);
+                    font-size: 13px; text-transform: uppercase; letter-spacing: .06em; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .subtabs button:hover { background: transparent; color: var(--text); }
+  .subtabs button.on { color: var(--text); border-bottom-color: var(--accent); }
+  .badge { background: var(--red); color: #fff; border-radius: 999px; font-size: 11px; padding: 0 6px; min-width: 18px; line-height: 18px; text-align: center; letter-spacing: 0; }
+  .badge.warn { background: var(--amber); color: #1a1205; }
+  .log-tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; flex: 1; padding: 6px 0; }
+  .log-tools[hidden] { display: none; }
+  .log-tools .spacer { flex: 1; }
+  .log-tools .segmented button { padding: 5px 10px; font-size: 13px; }
+  .history { max-height: 380px; }
+  .wake-badge[hidden] { display: none; }
+  .card-head .wake-badge { margin: 6px 0 6px auto; }
+  .wake-badge { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 10px; border-radius: 999px;
+                background: #1c2420; border: 1px solid #2f3a34; color: #c9d4ce; font-size: 13px; }
+  .wake-badge svg { width: 16px; height: 16px; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; }
+  footer .meta b { font-weight: 500; color: var(--text); font-variant-numeric: tabular-nums; }
+  footer .meter.inline { width: 44px; height: 5px; vertical-align: middle; margin: 0 4px; background: #323a35; }
+  /* --- Settings --- */
+  .set-row { display: flex; align-items: center; gap: 16px 24px; padding: 14px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+  section > h2 + .set-row { border-top: 0; padding-top: 0; }
+  .set-text { flex: 1 1 220px; display: grid; gap: 3px; }
+  .set-text b { font-weight: 600; }
+  .set-text small { color: var(--muted); font-size: 13px; }
+  .set-row.stack { display: grid; gap: 10px; }
+  .set-row select { width: auto; min-width: 150px; }
+  .range { display: flex; align-items: center; gap: 12px; flex: 0 1 240px; }
+  .range output { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
+  .orient button { display: flex; align-items: center; gap: 8px; padding: 8px 14px; }
+  .shape { display: inline-block; border: 2px solid currentColor; border-radius: 3px; }
+  .shape.h { width: 20px; height: 12px; } .shape.v { width: 12px; height: 20px; }
+  .colors { display: flex; gap: 8px; align-items: center; }
+  .colors button, .colors .custom { width: 30px; height: 30px; border-radius: 50%; padding: 0; background: var(--c); border: 2px solid transparent;
+                                    box-shadow: inset 0 0 0 2px rgba(0,0,0,.25); cursor: pointer; }
+  .colors button[aria-checked="true"], .colors .custom.on { outline: 2px solid var(--text); outline-offset: 2px; }
+  .colors .custom { position: relative; display: grid; place-items: center; background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red); }
+  .colors .custom span { color: #000; font-weight: 700; mix-blend-mode: hard-light; }
+  .colors .custom input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+  .led-prev { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+  .pw { display: flex; gap: 8px; } .pw input { flex: 1; }
+  .field-err { color: var(--red); font-size: 13px; margin: 8px 0 0; }
+  input.invalid { border-color: var(--red); }
+  .note { font-size: 12px; color: var(--muted); margin: 14px 0 0; }
+  button.danger { color: var(--red); border-color: #5a2a2c; }
+  button.danger:hover { background: #2a1416; }
+  .savebar { position: fixed; left: 50%; bottom: 20px; transform: translate(-50%, 140%); z-index: 9; display: flex; align-items: center; gap: 12px;
+             background: #1f2521; border: 1px solid #3a443e; border-radius: 12px; padding: 10px 10px 10px 18px; box-shadow: 0 12px 32px rgba(0,0,0,.5);
+             transition: transform .25s; max-width: calc(100% - 24px); }
+  .savebar.show { transform: translate(-50%, 0); }
+  body.has-savebar main { padding-bottom: 110px; }
+  .savebar span { font-size: 14px; margin-right: 8px; }
+  /* --- Settings layout: category nav + one page --- */
+  .settings { display: grid; grid-template-columns: 210px minmax(0, 680px); gap: 40px; align-items: start; justify-content: center; }
+  .set-nav { position: sticky; top: 90px; display: grid; gap: 2px; }
+  .set-nav button { display: flex; align-items: center; gap: 12px; text-align: left; background: transparent; border: 0; border-radius: 8px;
+                    padding: 10px 12px; color: var(--muted); font-size: 15px; }
+  .set-nav button:hover { background: #181c1a; color: var(--text); }
+  .set-nav button.on { background: #1c231f; color: var(--text); box-shadow: inset 3px 0 0 var(--accent); }
+  .set-nav svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .dirty { width: 7px; height: 7px; border-radius: 50%; background: var(--amber); margin-left: auto; visibility: hidden; }
+  .set-nav button.changed .dirty { visibility: visible; }
+  .set-nav button.invalid .dirty { visibility: visible; background: var(--red); }
+  .page-title { font-size: 22px; font-weight: 600; color: var(--text); margin: 0 0 6px; }
+  .page-desc { color: var(--muted); margin: 0 0 24px; font-size: 14px; }
+  .group-label { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; margin: 28px 0 10px 4px; }
+  .group { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 0 22px; }
+  .group .set-row { padding: 18px 0; }
+  .group .set-row:first-child { border-top: 0; }
+  .danger-zone { border-color: #4a2526; }
+  .set-page .field-err { margin: 10px 4px 0; }
+  @media (max-width: 760px) {
+    .settings { grid-template-columns: 1fr; gap: 20px; }
+    .set-nav { position: static; display: flex; overflow-x: auto; gap: 6px; scrollbar-width: none; }
+    .set-nav button { flex: none; padding: 8px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 14px; }
+    .set-nav button.on { box-shadow: none; border-color: #2f6b3f; background: #1d2a21; }
+    .set-nav .dirty { margin-left: 2px; }
+    .group { padding: 0 16px; }
+  }
+  /* --- Steuerung in page layout --- */
+  button.act { display: inline-flex; align-items: center; gap: 8px; min-width: 120px; justify-content: center; }
+  button.act .state { width: 14px; height: 14px; display: none; }
+  button.act.sending .state, button.act.done .state { display: grid; }
+  button.act.sending .state { border-width: 2px; }
+  button.primary.act.done .state::after { color: #07140b; }
+  .ring-preview { display: grid; place-items: center; padding: 22px; }
+  .ring-preview figure svg { width: 190px; height: 190px; }
+  .group.pad { padding: 18px 22px; }
+  .set-row .target { width: auto; flex: 0 1 300px; }
+  .set-row .blink-btns { flex: 0 1 300px; }
+  @media (max-width: 760px) { .set-row .target, .set-row .blink-btns { flex: 1 1 100%; } .ring-preview figure svg { width: 160px; height: 160px; } }
+  /* --- Status in page layout --- */
+  .title-row { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; margin-bottom: 6px; }
+  .title-row .page-title { margin: 0; }
+  .hist-group { padding: 6px 22px; }
+  .hist-group .empty { padding: 12px 0; margin: 0; }
+  .log-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+  .log-bar .spacer { flex: 1; }
+  .log-bar .segmented button { padding: 5px 10px; font-size: 13px; }
+  .nav-badge { margin-left: auto; }
+  #tab-status .log { min-height: 320px; max-height: 520px; }
+  /* --- Update --- */
+  .steps { list-style: none; display: flex; gap: 6px; margin: 0 0 20px; padding: 0; counter-reset: st; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
+  .steps li { counter-increment: st; display: flex; align-items: center; gap: 8px; }
+  .steps li::before { content: counter(st); width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--line); font-size: 12px; }
+  .steps li:not(:last-child)::after { content: ""; width: 18px; height: 1px; background: var(--line); margin-left: 2px; }
+  .steps li.on { color: var(--text); } .steps li.on::before { background: var(--accent); border-color: var(--accent); color: #07140b; font-weight: 700; }
+  .steps li.done::before { content: "✓"; color: var(--accent); border-color: #2f6b3f; }
+  .drop { display: grid; justify-items: center; gap: 6px; padding: 32px 18px; border-radius: 12px; }
+  .drop svg { width: 30px; height: 30px; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; margin-bottom: 4px; }
+  .drop b { color: var(--text); font-weight: 600; } .drop span { font-size: 13px; }
+  .drop.over { border-color: var(--accent); background: #17221b; }
+  .drop:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .file-card { display: flex; align-items: center; gap: 14px; background: #121614; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .file-card svg { width: 26px; height: 26px; flex: none; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linejoin: round; }
+  .file-card div { flex: 1; display: grid; gap: 2px; min-width: 0; }
+  .file-card b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file-card small { color: var(--muted); font-size: 12px; }
+  .ver { font-size: 13px; padding: 3px 10px; border-radius: 999px; background: #1d2a21; color: var(--accent); white-space: nowrap; }
+  .ver.warn { background: #2e2413; color: var(--amber); }
+  .checks { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 8px; font-size: 14px; }
+  .checks li { display: flex; gap: 10px; align-items: baseline; }
+  .checks li::before { width: 16px; text-align: center; font-weight: 700; flex: none; }
+  .checks .ok::before { content: "✓"; } .checks .warn::before { content: "!"; color: var(--amber); } .checks .err::before { content: "✕"; }
+  .checks .warn { color: var(--amber); }
+  .check.confirm { margin-top: 14px; color: var(--text); }
+  .ota-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
+  .up-head { display: flex; align-items: baseline; gap: 12px; }
+  .up-head b { font-size: 28px; font-variant-numeric: tabular-nums; } .up-head span { color: var(--muted); font-size: 13px; }
+  .warn-note { font-size: 13px; color: var(--amber); margin: 6px 0 0; }
+  .reboot { display: flex; align-items: center; gap: 16px; padding: 8px 0; }
+  .reboot div { display: grid; gap: 2px; } .reboot small { color: var(--muted); font-size: 13px; }
+  .spinner { width: 26px; height: 26px; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; flex: none; }
+  .reboot.ok .spinner { animation: none; border-color: var(--accent); position: relative; }
+  .reboot.ok .spinner::after { content: "✓"; position: absolute; inset: 0; display: grid; place-items: center; color: var(--accent); font-weight: 700; font-size: 13px; }
+  .set-row.info { padding: 14px 0; }
+  .set-row.info .val { color: var(--text); font-variant-numeric: tabular-nums; }
+  .group.ota { padding: 22px; }
+  .group.ota .ota-step > .set-row:first-child { border-top: 0; }
+  .page-desc code { font-size: 13px; }
+  /* --- Footer --- */
+  footer { border-top: 1px solid var(--line); padding: 12px 16px; font-size: 12px; color: var(--muted);
+           display: flex; flex-wrap: wrap; gap: 6px 20px; justify-content: space-between; }
+  footer .conn { display: flex; align-items: center; gap: 8px; }
+  footer .conn .led { width: 8px; height: 8px; }
+  footer .meta { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+  main { flex: 1; width: 100%; }
+  .tabs button:hover { background: transparent; color: var(--text); }
+  .tabs button.on { color: var(--text); border-bottom-color: var(--accent); }
+  main { max-width: 960px; margin: 0 auto; padding: 16px; }
+  .panel { display: none; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  .panel.on { display: grid; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+  .wide { grid-column: 1 / -1; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 12px; font-weight: 600; }
+  h3 { font-size: 13px; color: var(--muted); margin: 14px 0 8px; font-weight: 500; }
+  button { font: inherit; color: var(--text); background: #232825; border: 1px solid var(--line); border-radius: 8px;
+           padding: 9px 12px; cursor: pointer; transition: background .15s, border-color .15s; }
+  button:hover { background: #2b312e; border-color: #3a423e; }
+  button:active { transform: translateY(1px); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #07140b; font-weight: 600; }
+  button.primary:hover { background: #4fd070; }
+  button.small { padding: 5px 9px; font-size: 13px; }
+  button:disabled { opacity: .5; cursor: default; }
+  .grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+  .grid button { text-align: left; display: flex; align-items: center; gap: 8px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .tag { font-size: 11px; font-weight: 700; color: var(--amber); border: 1px solid #5a4423; border-radius: 50%; width: 18px; height: 18px; display: inline-grid; place-items: center; margin-left: auto; flex: none; }
+  .legend { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
+  .grid button { white-space: nowrap; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: 14px; }
+  dt { color: var(--muted); } dd { margin: 0; font-variant-numeric: tabular-nums; }
+  .ok { color: var(--accent); } .warn { color: var(--amber); } .err { color: var(--red); }
+  .seg { transition: fill .2s; }
+  .blink-slow { animation: blink 1.2s steps(1) infinite; }
+  .blink-fast { animation: blink .4s steps(1) infinite; }
+  @keyframes blink { 50% { fill: var(--off); } }
+  .segmented { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .segmented button { border: 0; border-radius: 0; background: transparent; padding: 6px 12px; }
+  .segmented button.on { background: var(--accent-dim); color: var(--accent); }
+  label.field { display: grid; gap: 4px; margin-bottom: 12px; font-size: 13px; color: var(--muted); }
+  input[type=text], input[type=password], input[type=number], select {
+    font: inherit; color: var(--text); background: #111513; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; width: 100%; }
+  input[type=color] { width: 44px; height: 36px; border: 1px solid var(--line); border-radius: 8px; background: none; padding: 2px; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .row { display: flex; gap: 10px; align-items: center; }
+  .drop { border: 1.5px dashed var(--line); border-radius: 10px; padding: 18px; text-align: center; color: var(--muted); cursor: pointer; }
+  .drop.has { border-color: var(--accent); color: var(--text); }
+  .bar { height: 8px; background: #111513; border-radius: 4px; overflow: hidden; margin: 12px 0 6px; }
+  .bar > div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+  .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%) translateY(80px); background: #232825;
+           border: 1px solid var(--line); border-radius: 10px; padding: 10px 16px; transition: transform .25s; z-index: 10; }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  /* Confirmation at the module: dialog while the module waits for its button */
+  .confirm-dlg { border: 0; border-radius: 14px; padding: 26px 28px 22px; max-width: 380px; text-align: center;
+                 background: #fff; color: #1d2320; box-shadow: 0 20px 60px rgba(0,0,0,.45); }
+  .confirm-dlg::backdrop { background: rgba(10,14,12,.55); backdrop-filter: blur(2px); }
+  .confirm-dlg h2 { font-size: 18px; margin: 14px 0 8px; font-weight: 600; }
+  .confirm-dlg p { font-size: 14px; margin: 0 0 8px; line-height: 1.45; }
+  .confirm-dlg .cf-sub { color: #5d6762; font-size: 13px; margin-bottom: 16px; }
+  .cf-btn { width: 64px; height: 64px; margin: 0 auto; border-radius: 50%; background: #e9ecea; border: 3px solid #c9cfcc;
+            display: grid; place-items: center; animation: cfpulse 1s ease-in-out infinite; }
+  .cf-btn span { width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px #b9c0bc, 0 0 14px 4px rgba(255,255,255,.9); }
+  @keyframes cfpulse { 50% { border-color: #6cc62b; box-shadow: 0 0 22px 6px rgba(108,198,43,.45); } }
+  .mock.defpass { display: flex; gap: 10px; justify-content: center; align-items: center; }
+  .mock.defpass[hidden] { display: none; }
+  .linkbtn { background: none; border: 0; color: inherit; text-decoration: underline; font: inherit; cursor: pointer; padding: 0; }
+  /* --- Steuerung --- */
+  .actions { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .action { display: flex; align-items: center; gap: 14px; text-align: left; padding: 14px 16px; min-height: 76px; position: relative; }
+  .action svg { width: 28px; height: 28px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .action span { display: grid; gap: 2px; flex: 1; }
+  .action b { font-size: 16px; }
+  .action small { color: var(--muted); font-size: 13px; }
+  .primary-action { background: var(--accent-dim); border-color: #2f6b3f; }
+  .primary-action svg { color: var(--accent); }
+  .primary-action:hover { background: #255a34; }
+  .state { width: 22px; height: 22px; flex: none; font-style: normal; display: grid; place-items: center; }
+  .sending .state { border: 2px solid var(--muted); border-top-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; }
+  .done .state::after { content: "✓"; color: var(--accent); font-weight: 700; }
+  .failed .state::after { content: "!"; color: var(--red); font-weight: 700; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .ringlight { display: grid; grid-template-columns: 200px 1fr; gap: 28px; align-items: start; }
+  .ringlight figure { margin: 0; text-align: center; }
+  .ringlight figure svg { width: 200px; height: 200px; }
+  figcaption { font-size: 13px; color: var(--muted); margin-top: 6px; min-height: 1.4em; }
+  .seg { cursor: pointer; stroke: transparent; stroke-width: 1.8; transition: fill .2s, stroke .15s; }
+  .seg:hover { stroke: #6b756f; }
+  .seg.sel { stroke: var(--text); }
+  .qnum text { font-size: 9px; fill: rgba(255,255,255,.55); text-anchor: middle; dominant-baseline: middle; font-weight: 600; }
+  .ring-controls h3:first-child { margin-top: 0; }
+  .swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .swatches button { display: grid; justify-items: center; gap: 6px; padding: 10px 4px; position: relative; font-size: 14px; }
+  .swatches .sw { width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; }
+  .swatches button[aria-checked="true"] { border-color: var(--accent); background: #1d2a21; }
+  .swatches .tag { position: absolute; top: 4px; right: 4px; margin: 0; width: 16px; height: 16px; font-size: 10px; }
+  .target { display: flex; width: 100%; }
+  .target button { flex: 1; padding: 9px 0; font-size: 15px; }
+  .hint { font-size: 12px; color: var(--muted); margin: 6px 0 10px; }
+  .blink-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .blink-btns button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; }
+  .pulse { width: 10px; height: 10px; border-radius: 50%; background: var(--red); }
+  .pulse.slow { animation: pulse 1.2s steps(1) infinite; } .pulse.fast { animation: pulse .4s steps(1) infinite; }
+  @keyframes pulse { 50% { opacity: .15; } }
+  details.adv { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 0 16px; }
+  details.adv summary { cursor: pointer; padding: 14px 0; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+  .adv-list > div { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .adv-list span { display: grid; gap: 2px; flex: 1; } .adv-list small { color: var(--muted); font-size: 12px; }
+  details.adv[open] { padding-bottom: 4px; }
+  .busy [data-cmd], .busy [data-speed] { pointer-events: none; }
+  @media (max-width: 600px) {
+    .ringlight { grid-template-columns: 1fr; gap: 12px; }
+    .ringlight figure svg { width: 170px; height: 170px; }
+  }
+  /* --- Status --- */
+  .tiles { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; display: grid; gap: 4px; }
+  .tile-label { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+  .tile b { font-size: 17px; display: flex; align-items: center; gap: 8px; }
+  .tile small { color: var(--muted); font-size: 13px; }
+  .tile.bad { border-color: #6b2a2c; background: #221416; }
+  .led { width: 10px; height: 10px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; flex: none; }
+  .history { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 260px; overflow: auto; }
+  .history li { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .history li:last-child { border-bottom: 0; }
+  .history .res { width: 18px; text-align: center; font-weight: 700; flex: none; }
+  .history .what { flex: 1; }
+  .history .when { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .history .err-msg { display: block; color: var(--red); font-size: 12px; }
+  .empty { color: var(--muted); font-size: 13px; margin: 4px 0 0; }
+  .meter { height: 6px; background: #111513; border-radius: 3px; overflow: hidden; margin: 6px 0 4px; max-width: 220px; }
+  .meter > div { height: 100%; background: var(--accent); }
+  .muted { color: var(--muted); font-size: 12px; }
+  .log-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .log-head .spacer { flex: 1; }
+  .log-head .segmented button { padding: 5px 10px; font-size: 13px; }
+  .check { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); cursor: pointer; }
+  .check input { accent-color: var(--accent); }
+  .log { background: #0c0f0e; border: 1px solid var(--line); border-radius: 8px; padding: 8px 0; height: 320px; overflow: auto;
+         font: 12px/1.6 ui-monospace, Consolas, monospace; }
+  .log div { padding: 0 10px; white-space: pre-wrap; word-break: break-word; color: #b9c4be; }
+  .log div.W { color: var(--amber); background: rgba(242,163,58,.06); }
+  .log div.E { color: var(--red); background: rgba(229,72,77,.08); }
+  .log .t { color: #5d6762; } .log .ltag { color: #7fb894; }
+  @media (max-width: 600px) { .tiles { grid-template-columns: 1fr 1fr; } .tile b { font-size: 15px; } .log { height: 260px; } }
+  .mock { background: #3a2c12; color: var(--amber); text-align: center; font-size: 12px; padding: 4px; }
+  @media (max-width: 760px) {
+    header { flex-wrap: wrap; gap: 0 12px; padding-top: 6px; }
+    .brand { flex: 1; }
+    .tabs { order: 3; flex-basis: 100%; margin: 0 -16px; padding: 0 8px; border-top: 1px solid var(--line); }
+    .tabs button { flex: 1; padding: 11px 2px; font-size: 14px; }
+  }
+  @media (max-width: 400px) { .brand small { display: none; } .icon-btn { width: 34px; } .sep { margin: 0 2px; } }
+
+  /* --- Spacing: more air between and inside groups --- */
+  :root { --gap: 22px; --pad: 22px; --radius: 14px; }
+  body { line-height: 1.5; }
+  header { min-height: 62px; padding: 0 24px; gap: 28px; }
+  .tabs button { padding: 0 16px; }
+  .toolbar { gap: 6px; }
+  main { max-width: 1080px; margin: 0 auto; padding: 32px 24px 40px; }
+  .panel { gap: var(--gap); grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); }
+  section, .tile { padding: var(--pad) calc(var(--pad) + 2px); }
+  details.adv { padding: 0 calc(var(--pad) + 2px); }
+  details.adv summary { padding: 18px 0; }
+  h2 { font-size: 12px; letter-spacing: .08em; margin-bottom: 18px; }
+  h3 { margin: 22px 0 10px; }
+  .tiles { gap: var(--gap); }
+  .tile { gap: 6px; }
+  .tile-label { font-size: 11px; letter-spacing: .08em; margin-bottom: 2px; }
+  .tile-label .led { width: 8px; height: 8px; }
+  .tile b { font-size: 18px; }
+  dl { gap: 12px 24px; }
+  .history li { padding: 12px 4px; gap: 12px; }
+  .actions { gap: 14px; }
+  .action { padding: 18px 20px; gap: 16px; }
+  .ringlight { gap: 40px; }
+  .swatches, .blink-btns { gap: 10px; }
+  .log-head { gap: 14px; margin-bottom: 16px; }
+  .log { height: auto; min-height: 220px; max-height: 380px; padding: 10px 0; }
+  .log div { padding: 1px 14px; }
+  label.field { margin-bottom: 18px; gap: 6px; }
+  footer { padding: 18px 24px; }
+  @media (max-width: 760px) {
+    :root { --gap: 16px; --pad: 18px; }
+    header { padding: 6px 16px 0; gap: 0 12px; }
+    main { padding: 20px 14px 28px; }
+    .ringlight { gap: 16px; }
+    .action { padding: 16px; }
+    .tiles { gap: 12px; }
+    .tile { padding: 14px; }
+    .tile b { font-size: 15px; }
+    .tile small { font-size: 12px; }
+    .alert { flex-wrap: wrap; align-items: flex-start; }
+    .alert div { flex: 1 1 calc(100% - 40px); }
+    .alert button { margin-left: 36px; }
+  }
+
+  /* ================= Xbox-360-Theme =================
+     Eigene Umsetzung im Stil der Konsole: 360-Grün, Glanzverläufe, Glasflächen,
+     Leuchtring. Keine Logos, Schriften oder Grafiken von Microsoft. */
+  :root {
+    --bg: #0b0d0b; --card: #151915; --line: rgba(255,255,255,.09); --text: #f1f5ef; --muted: #9aa597;
+    --accent: #6cc62b; --accent-dim: #1e3a10; --off: #2a2f2a; --radius: 10px;
+    --gloss-green: linear-gradient(180deg, #a6e46e 0%, #6cc62b 48%, #4ba312 52%, #5cb81d 100%);
+    --gloss-dark: linear-gradient(180deg, #3b413b 0%, #2a2f2a 48%, #202420 52%, #262b26 100%);
+    --glass: linear-gradient(180deg, rgba(255,255,255,.07) 0%, rgba(255,255,255,.02) 40%, rgba(255,255,255,0) 100%);
+    --glow: 0 0 18px rgba(108,198,43,.45);
+  }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    background:
+      radial-gradient(ellipse 90% 55% at 50% -8%, rgba(108,198,43,.28), rgba(108,198,43,0) 70%),
+      radial-gradient(ellipse 60% 40% at 100% 100%, rgba(108,198,43,.10), rgba(108,198,43,0) 70%),
+      repeating-linear-gradient(115deg, rgba(255,255,255,.018) 0 2px, transparent 2px 9px),
+      #0b0d0b;
+    background-attachment: fixed;
+  }
+  ::selection { background: #6cc62b; color: #0b1a04; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* Kopfzeile: dunkles Glas mit grüner Leuchtkante */
+  header { background: linear-gradient(180deg, rgba(48,54,48,.92), rgba(18,21,18,.92)); border-bottom: 0;
+           box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 1px 0 rgba(108,198,43,.55), 0 6px 24px rgba(0,0,0,.45); }
+  .brand { font-weight: 700; letter-spacing: .01em; }
+  .brand svg { stroke-width: 2.6; filter: drop-shadow(0 0 4px rgba(108,198,43,.9)); }
+  .brand svg .core { fill: var(--accent); stroke: none; }
+  .brand.bad svg { filter: drop-shadow(0 0 5px rgba(229,72,77,.9)); }
+  .brand.bad svg .core { fill: var(--red); }
+  .tabs { align-items: center; gap: 4px; }
+  .tabs button { height: 34px; padding: 0 16px; border: 1px solid transparent; border-radius: 6px; font-weight: 600; letter-spacing: .02em; }
+  .tabs button:hover { background: rgba(255,255,255,.06); }
+  .tabs button.on { background: var(--gloss-green); color: #fff; border-color: #3f8a10; border-bottom-color: #3f8a10;
+                    text-shadow: 0 1px 1px rgba(0,0,0,.45); box-shadow: inset 0 1px 0 rgba(255,255,255,.45), var(--glow); }
+  .pill { background: var(--gloss-dark); border-color: rgba(255,255,255,.12); box-shadow: inset 0 1px 0 rgba(255,255,255,.12); }
+  .menu { background: linear-gradient(180deg, #2c322c, #1a1e1a); border-color: rgba(255,255,255,.12); }
+  .menu button:hover { background: var(--gloss-green); color: #fff; }
+
+  /* Knöpfe: Glanz wie die Bedienelemente der Konsole */
+  button { background: var(--gloss-dark); border-color: rgba(255,255,255,.1); box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 1px 2px rgba(0,0,0,.4); }
+  button:hover { background: linear-gradient(180deg, #4a524a 0%, #343a34 48%, #2a2f2a 52%, #313731 100%); border-color: rgba(108,198,43,.55); }
+  button.primary { background: var(--gloss-green); border-color: #3f8a10; color: #fff; text-shadow: 0 1px 1px rgba(0,0,0,.45);
+                   box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 1px 2px rgba(0,0,0,.4); }
+  button.primary:hover { background: var(--gloss-green); filter: brightness(1.08); box-shadow: inset 0 1px 0 rgba(255,255,255,.5), var(--glow); }
+  button.primary.act.done .state::after { color: #fff; }
+  button.danger { color: #ff8a8d; }
+  button.danger:hover { background: linear-gradient(180deg, #5a2427, #3a1517); border-color: #8a3034; color: #fff; }
+  .icon-btn, .tabs button, .set-nav button, .segmented button, .menu button, .subtabs button { box-shadow: none; }
+  .icon-btn { background: transparent; }
+  .icon-btn:hover { background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.1); }
+  .icon-btn.done, .icon-btn.done svg { color: var(--accent); filter: drop-shadow(0 0 4px rgba(108,198,43,.8)); }
+
+  /* Flächen: Glas über dunklem Grund */
+  section, .group { background: var(--glass), rgba(21,25,21,.86); border-color: rgba(255,255,255,.08);
+                    box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 10px 30px rgba(0,0,0,.35); }
+  .danger-zone { border-color: rgba(229,72,77,.35); }
+  .page-title { font-weight: 300; font-size: 28px; letter-spacing: -.01em; }
+  .group-label { color: var(--accent); }
+
+  /* Navigation links: das aktive Feld als grüne Leiste */
+  .set-nav button { border: 1px solid transparent; font-weight: 500; }
+  .set-nav button:hover { background: rgba(255,255,255,.06); }
+  .set-nav button.on { background: var(--gloss-green); color: #fff; border-color: #3f8a10; text-shadow: 0 1px 1px rgba(0,0,0,.4);
+                       box-shadow: inset 0 1px 0 rgba(255,255,255,.45), var(--glow); }
+  .set-nav button.on .dirty { box-shadow: 0 0 0 2px #fff; }
+  .set-nav button.on .badge { box-shadow: 0 0 0 2px #fff; }
+
+  /* Auswahlfelder */
+  .segmented { border-color: rgba(255,255,255,.12); background: rgba(0,0,0,.25); }
+  .segmented button.on { background: var(--gloss-green); color: #fff; text-shadow: 0 1px 1px rgba(0,0,0,.4); }
+  .swatches button[aria-checked="true"] { border-color: var(--accent); background: rgba(108,198,43,.14); box-shadow: inset 0 0 0 1px var(--accent), var(--glow); }
+  input[type=text], input[type=password], input[type=number], select { background: rgba(0,0,0,.4); border-color: rgba(255,255,255,.12); }
+  input[type=text]:focus, input[type=password]:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(108,198,43,.2); outline: none; }
+
+  /* Fortschritt, Schritte, Meldungen */
+  .bar { background: rgba(0,0,0,.5); box-shadow: inset 0 1px 2px rgba(0,0,0,.6); }
+  .bar > div, .meter > div, .meter.inline > span { background: var(--gloss-green); box-shadow: 0 0 8px rgba(108,198,43,.6); }
+  .steps li.on::before { background: var(--gloss-green); color: #fff; box-shadow: var(--glow); }
+  .wake-badge { background: rgba(108,198,43,.1); border-color: rgba(108,198,43,.35); color: #dbeecf; }
+  .alert { background: linear-gradient(180deg, rgba(120,28,32,.55), rgba(60,14,16,.55)); border-color: rgba(229,72,77,.5);
+           box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 0 22px rgba(229,72,77,.18); }
+  .toast, .savebar { background: linear-gradient(180deg, #343a34, #1c201c); border-color: rgba(108,198,43,.45);
+                     box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 12px 32px rgba(0,0,0,.55), 0 0 20px rgba(108,198,43,.15); }
+  .log { background: rgba(0,0,0,.55); }
+  .ring-preview figure svg { filter: drop-shadow(0 0 14px rgba(0,0,0,.6)); }
+
+  /* Fußzeile: schmale Chromleiste */
+  footer { background: linear-gradient(180deg, rgba(40,45,40,.9), rgba(14,16,14,.95)); border-top: 0;
+           box-shadow: 0 -1px 0 rgba(108,198,43,.35), inset 0 1px 0 rgba(255,255,255,.08); }
+  footer .meter.inline { background: rgba(0,0,0,.5); }
+  .mock { background: linear-gradient(180deg, #4a3712, #2e220b); }
+
+  /* ================= Blades =================
+     Jeder Tab ist eine farbige Blade. Die aktive füllt die Fläche, die übrigen
+     stecken als Kanten mit senkrechter Beschriftung links und rechts davon. */
+  body { --bc: #6cc62b; --bc2: #3d8a12; }
+  body[data-tab="status"]   { --bc: #3aa0e0; --bc2: #17598e; }
+  body[data-tab="settings"] { --bc: #c3cbd0; --bc2: #6f7a80; }
+  body[data-tab="update"]   { --bc: #f39a2b; --bc2: #a9520a; }
+  .blade-edge[data-tab="control"]  { --ec: #6cc62b; --ec2: #3d8a12; }
+  .blade-edge[data-tab="status"]   { --ec: #3aa0e0; --ec2: #17598e; }
+  .blade-edge[data-tab="settings"] { --ec: #c3cbd0; --ec2: #6f7a80; }
+  .blade-edge[data-tab="update"]   { --ec: #f39a2b; --ec2: #a9520a; }
+
+  main { max-width: 1280px; padding: 22px 16px 28px; }
+  .bladeset { display: flex; align-items: stretch; min-height: calc(100vh - 150px); }
+  .blade { order: 50; position: relative; z-index: 20; flex: 1; min-width: 0; border-radius: 16px; padding: 0 30px 30px;
+           background:
+             linear-gradient(180deg, rgba(255,255,255,.34) 0, rgba(255,255,255,.08) 44px, rgba(255,255,255,0) 46px),
+             linear-gradient(180deg, var(--bc) 0, var(--bc2) 110px, rgba(17,21,17,.97) 230px);
+           box-shadow: inset 0 1px 0 rgba(255,255,255,.5), inset 0 0 0 1px rgba(255,255,255,.1),
+                       -14px 0 28px rgba(0,0,0,.55), 14px 0 28px rgba(0,0,0,.55);
+           transition: background .3s; }
+  .blade-head h1 { margin: 0; padding: 22px 0 26px; font-size: 46px; font-weight: 300; letter-spacing: -.02em; color: #fff;
+                   text-shadow: 0 2px 4px rgba(0,0,0,.35); line-height: 1; }
+  .blade .panel { position: relative; }
+  .blade .alert { margin-bottom: 22px; }
+  .blade.from-right { animation: bladeR .38s cubic-bezier(.2,.8,.2,1); }
+  .blade.from-left  { animation: bladeL .38s cubic-bezier(.2,.8,.2,1); }
+  @keyframes bladeR { from { transform: translateX(70px) perspective(1400px) rotateY(-6deg); opacity: .4; } }
+  @keyframes bladeL { from { transform: translateX(-70px) perspective(1400px) rotateY(6deg); opacity: .4; } }
+  @media (prefers-reduced-motion: reduce) { .blade.from-right, .blade.from-left { animation: none; } }
+
+  .blade-edge { flex: none; width: 54px; padding: 22px 0 0; border: 0; display: flex; justify-content: center; align-items: flex-start;
+                color: #fff; font-size: 17px; font-weight: 600; letter-spacing: .03em; text-shadow: 0 1px 2px rgba(0,0,0,.45);
+                background:
+                  linear-gradient(90deg, rgba(255,255,255,.28), rgba(255,255,255,0) 40%),
+                  linear-gradient(180deg, var(--ec) 0, var(--ec2) 75%, #1b1f1b 100%);
+                box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 0 18px rgba(0,0,0,.55);
+                transition: transform .18s, filter .18s; }
+  .blade-edge span { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; }
+  .blade-edge.left  { border-radius: 14px 0 0 14px; margin-right: -14px; padding-right: 14px; }
+  .blade-edge.right { border-radius: 0 14px 14px 0; margin-left: -14px; padding-left: 14px; }
+  .blade-edge.left span { transform: rotate(180deg); }
+  .blade-edge.right span { transform: none; }
+  .blade-edge:hover { background:
+                  linear-gradient(90deg, rgba(255,255,255,.38), rgba(255,255,255,0) 45%),
+                  linear-gradient(180deg, var(--ec) 0, var(--ec2) 75%, #1b1f1b 100%);
+                filter: brightness(1.1); border-color: transparent; }
+  .blade-edge.left:hover  { transform: translateX(-4px); }
+  .blade-edge.right:hover { transform: translateX(4px); }
+
+  /* Auf dem Desktop ersetzen die Blade-Kanten die Tabs in der Kopfzeile */
+  @media (min-width: 900px) { header .tabs { visibility: hidden; } }
+  @media (max-width: 899px) {
+    .blade-edge { display: none; }
+    .bladeset { min-height: 0; }
+    .blade { padding: 0 16px 20px; border-radius: 14px; box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 8px 24px rgba(0,0,0,.5); }
+    .blade-head h1 { font-size: 32px; padding: 16px 0 18px; }
+    .tabs button.on { background: linear-gradient(180deg, rgba(255,255,255,.35) 0, rgba(255,255,255,.05) 50%, transparent 51%), var(--bc);
+                      border-color: var(--bc2); }
+    main { padding: 14px 10px 20px; }
+  }
+
+  /* ================= Blades, hell =================
+     Heller, silbriger Grund wie beim Blades-Menü; die Blades bleiben farbig,
+     ihre Innenfläche wird nach unten hell. */
+  :root {
+    --bg: #e8ebe9; --card: rgba(255,255,255,.8); --line: rgba(20,30,20,.12); --text: #1c221c; --muted: #5a645b;
+    --accent: #5bb31f; --accent-ink: #3b7f0f; --accent-dim: #dcefcf; --off: #3a403a;
+    --gloss-light: linear-gradient(180deg, #ffffff 0%, #f1f3f1 48%, #dfe3e0 52%, #eaedeb 100%);
+  }
+  body {
+    background:
+      radial-gradient(ellipse 70% 60% at 50% 30%, rgba(255,255,255,.95), rgba(255,255,255,0) 70%),
+      radial-gradient(ellipse 50% 40% at 0% 100%, rgba(108,198,43,.12), rgba(108,198,43,0) 70%),
+      linear-gradient(180deg, #f6f7f6 0%, #d6dbd8 100%);
+    background-attachment: fixed;
+  }
+  ::selection { color: #fff; }
+  header { background: var(--gloss-light); color: var(--text);
+           box-shadow: inset 0 -1px 0 rgba(0,0,0,.12), 0 4px 16px rgba(0,0,0,.08); }
+  .brand small { color: var(--muted); }
+  .tabs button { color: var(--muted); }
+  .tabs button:hover { background: rgba(0,0,0,.05); color: var(--text); }
+  .icon-btn { color: #3a423b; }
+  .icon-btn:hover { background: rgba(0,0,0,.06); border-color: rgba(0,0,0,.08); }
+  .toolbar .icon-btn { color: #4a544b; }
+  .toolbar .icon-btn:hover { color: var(--text); }
+  .sep { background: rgba(0,0,0,.12); }
+  button { color: var(--text); background: var(--gloss-light); border-color: rgba(0,0,0,.16);
+           box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(0,0,0,.12); }
+  button:hover { background: linear-gradient(180deg, #fff 0%, #f6f8f6 48%, #e6eae7 52%, #f0f3f1 100%); border-color: rgba(91,179,31,.7); }
+  button.danger { color: #c8282e; }
+  .pill { background: var(--gloss-light); border-color: rgba(0,0,0,.14); box-shadow: inset 0 1px 0 #fff; color: var(--text); }
+  .pill.low { color: #b46a07; border-color: #e0a64a; }
+  .menu { background: #fff; border-color: rgba(0,0,0,.12); box-shadow: 0 12px 30px rgba(0,0,0,.18); }
+  .menu button { background: transparent; box-shadow: none; }
+
+  .blade { background:
+             linear-gradient(180deg, rgba(255,255,255,.38) 0, rgba(255,255,255,.1) 44px, rgba(255,255,255,0) 46px),
+             linear-gradient(180deg, var(--bc) 0, var(--bc2) 104px, color-mix(in srgb, var(--bc) 22%, #f3f5f3) 190px, #f2f4f2 340px);
+           box-shadow: inset 0 1px 0 rgba(255,255,255,.6), inset 0 0 0 1px rgba(0,0,0,.08),
+                       -10px 0 24px rgba(0,0,0,.18), 10px 0 24px rgba(0,0,0,.18); }
+  .blade-edge { box-shadow: inset 0 1px 0 rgba(255,255,255,.55), 0 0 14px rgba(0,0,0,.2);
+                background: linear-gradient(90deg, rgba(255,255,255,.3), rgba(255,255,255,0) 40%),
+                            linear-gradient(180deg, var(--ec) 0, var(--ec2) 70%, color-mix(in srgb, var(--ec) 35%, #e6e9e7) 100%); }
+  .blade-edge:hover { background: linear-gradient(90deg, rgba(255,255,255,.42), rgba(255,255,255,0) 45%),
+                            linear-gradient(180deg, var(--ec) 0, var(--ec2) 70%, color-mix(in srgb, var(--ec) 35%, #e6e9e7) 100%); }
+
+  section, .group { background: linear-gradient(180deg, rgba(255,255,255,.95), rgba(255,255,255,.78)); border-color: rgba(0,0,0,.08);
+                    box-shadow: inset 0 1px 0 #fff, 0 6px 18px rgba(0,0,0,.08); }
+  .group .set-row, .set-row { border-top-color: rgba(0,0,0,.08); }
+  .page-title { color: var(--text); }
+  .group-label { color: var(--accent-ink); }
+  .set-nav button { color: #455046; background: transparent; box-shadow: none; }
+  .set-nav button:hover { background: rgba(255,255,255,.6); color: var(--text); }
+  .segmented { background: rgba(0,0,0,.05); border-color: rgba(0,0,0,.12); }
+  .segmented button { color: var(--text); background: transparent; box-shadow: none; }
+  .swatches button[aria-checked="true"] { background: rgba(91,179,31,.12); }
+  input[type=text], input[type=password], input[type=number], select { background: #fff; color: var(--text); border-color: rgba(0,0,0,.18); }
+  .wake-badge { background: #eaf6e1; border-color: #b9dea0; color: #2f4a22; }
+  .ver { background: #e3f3d8; color: var(--accent-ink); }
+  .drop { border-color: rgba(0,0,0,.2); background: rgba(255,255,255,.5); }
+  .drop.over { background: #eef8e7; }
+  .steps li.done::before { color: var(--accent-ink); border-color: #9fd27a; }
+  .ok { color: var(--accent-ink); }
+  .bar { background: rgba(0,0,0,.1); box-shadow: inset 0 1px 2px rgba(0,0,0,.15); }
+  .ring-preview figure svg { filter: drop-shadow(0 6px 14px rgba(0,0,0,.25)); }
+  .toast, .savebar { background: var(--gloss-light); color: var(--text); border-color: rgba(91,179,31,.6);
+                     box-shadow: inset 0 1px 0 #fff, 0 12px 30px rgba(0,0,0,.22); z-index: 100; }
+  footer { background: var(--gloss-light); color: var(--muted); box-shadow: inset 0 1px 0 rgba(0,0,0,.1); }
+  footer .meter.inline { background: rgba(0,0,0,.12); }
+  .log { background: #121512; border-color: rgba(0,0,0,.3); }
+
+  /* RF-Meldung als kompakte Notiz in der Blade-Kopfzeile */
+  .blade-head { display: flex; align-items: center; gap: 12px 20px; flex-wrap: wrap; }
+  .rf-note { margin-left: auto; display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 14px; border-radius: 999px;
+             background: linear-gradient(180deg, rgba(255,255,255,.96), rgba(240,242,240,.92)); color: var(--text);
+             box-shadow: inset 0 1px 0 #fff, 0 4px 14px rgba(0,0,0,.18); max-width: 100%; }
+  .rf-dot { width: 12px; height: 12px; border-radius: 50%; flex: none; background: radial-gradient(circle at 35% 35%, #ff9a9c, #e5484d 55%, #a51d22);
+            box-shadow: 0 0 8px rgba(229,72,77,.8); animation: alarm 1.6s ease-in-out infinite; }
+  .rf-txt { display: grid; line-height: 1.2; min-width: 0; }
+  .rf-txt b { font-size: 13px; }
+  .rf-txt small { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rf-note button { border-radius: 999px; }
+
+  /* Neustart: Ring-Boot-Animation statt Spinner, RROD nach Zeitüberschreitung */
+  .reboot { gap: 24px; padding: 10px 0; }
+  .boot-ring { width: 120px; height: 120px; flex: none; filter: drop-shadow(0 6px 12px rgba(0,0,0,.25)); }
+  .boot-ring .bq { fill: #3a403a; stroke: #1a1e1a; stroke-width: 1.5; transition: fill .2s; }
+  .boot-ring .bcore { fill: #e9ece9; stroke: #b9bfba; stroke-width: 2; }
+  .boot-ring .bpow { fill: none; stroke: #7b847c; stroke-width: 3; stroke-linecap: round; }
+  .booting .bq { animation: bootSweep 1.6s linear infinite; }
+  /* reihum: oben rechts, unten rechts, unten links, oben links */
+  .booting .q2 { animation-delay: 0s; } .booting .q3 { animation-delay: .4s; } .booting .q4 { animation-delay: .8s; } .booting .q1 { animation-delay: 1.2s; }
+  @keyframes bootSweep {
+    0%   { fill: #a6ef5f; filter: drop-shadow(0 0 6px #7ddc2f); }
+    25%  { fill: #5bb31f; filter: drop-shadow(0 0 3px #5bb31f); }
+    50%, 100% { fill: #3a403a; filter: none; }
+  }
+  .booting .bpow { animation: powGlow 1.6s ease-in-out infinite; }
+  @keyframes powGlow { 50% { stroke: #5bb31f; } }
+  .ok .bq { fill: #7fd43c; filter: drop-shadow(0 0 5px #6cc62b); animation: okPulse .9s ease-out 1; }
+  .ok .bpow { stroke: #5bb31f; }
+  @keyframes okPulse { from { fill: #e6ffd0; filter: drop-shadow(0 0 14px #9ef05a); } }
+  .rrod .q2, .rrod .q3, .rrod .q4 { animation: rrod .9s steps(1) infinite; }
+  .rrod .q1 { fill: #3a403a; }
+  .rrod .bpow { stroke: #7b847c; }
+  @keyframes rrod { 0% { fill: #ff3b30; filter: drop-shadow(0 0 7px #ff3b30); } 50% { fill: #5a1a18; filter: none; } }
+  .reboot.rrod b { color: #c8282e; }
+  @media (prefers-reduced-motion: reduce) { .booting .bq, .rrod .bq, .booting .bpow { animation: none; } .booting .q2 { fill: #5bb31f; } }
+
+  /* Desktop: Seite passt in die Fensterhöhe, nur der Inhalt der Blade scrollt */
+  @media (min-width: 900px) and (min-height: 560px) {
+    body { height: 100vh; overflow: hidden; }
+    main { flex: 1; min-height: 0; display: flex; padding-top: 16px; padding-bottom: 16px; }
+    .bladeset { flex: 1; min-height: 0; }
+    .blade { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+    .set-nav { top: 0; }
+    body.has-savebar main { padding-bottom: 16px; }
+    body.has-savebar .blade { padding-bottom: 90px; }
+  }
+  @media (max-width: 899px) {
+    .rf-note { margin-left: 0; width: 100%; border-radius: 14px; }
+  }
+
+  /* ================= Blade-Kanten wie im Original =================
+     Schmale, silbrige Streifen. Nur um die Beschriftung herum steht eine kurze Lasche
+     mit S-Kurven nach links heraus. Jede Kante liegt über ihrem linken Nachbarn.
+     Die aktive Blade hat links ihre eigene Lasche in ihrer Farbe (.blade-self). */
+  @media (min-width: 900px) { .bladeset { padding-left: 14px; } }
+  .blade-edge, .blade-edge.left, .blade-edge.right, .blade-self {
+    position: relative; flex: none; width: 59px; padding: 0; margin: 0 0 0 -14px; border: 0; border-radius: 0;
+    background: none; box-shadow: none; transform: none;
+    display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start;
+    filter: drop-shadow(-1.5px 0 0 rgba(38,42,58,.85)) drop-shadow(-5px 0 8px rgba(0,0,0,.16));
+  }
+  .blade-edge::before, .blade-self::before {
+    content: ""; position: absolute; inset: 0; clip-path: var(--shape, inset(0 9px 0 14px));
+    /* Verlauf wie im Original: an der Kante hell mit Glanzlinie, nach innen silbrig-lavendel dunkler,
+       oben und unten leicht abgedunkelt, damit der Streifen gewölbt wirkt */
+    background:
+      linear-gradient(180deg, rgba(70,74,100,.22) 0%, rgba(70,74,100,0) 16%, rgba(70,74,100,0) 84%, rgba(70,74,100,.22) 100%),
+      linear-gradient(90deg, #eef0f8 0px, #ffffff 15px, #f6f7fc 19px, #e3e6f1 27px, #cdd1e2 38px, #b3b8cd 50px, #a2a8c0 59px);
+  }
+  .blade-edge span, .blade-edge.left span, .blade-edge.right span, .blade-self span {
+    position: relative; display: flex; align-items: center; justify-content: center; width: 100%;
+    margin: auto 0; padding: 32px 0; writing-mode: vertical-rl; transform: none; white-space: nowrap;
+    text-transform: lowercase; font-size: 19px; font-weight: 400; line-height: 1; letter-spacing: .01em;
+    color: #2a2e3c; text-shadow: 0 1px 0 rgba(255,255,255,.75); background: none; clip-path: none;
+  }
+  .blade-edge:hover, .blade-edge.left:hover, .blade-edge.right:hover {
+    background: none; transform: none;
+    filter: drop-shadow(-1.5px 0 0 rgba(38,42,58,.9)) drop-shadow(-6px 0 10px rgba(0,0,0,.22)) brightness(1.05);
+  }
+  .blade-edge:focus-visible { outline: none; }
+  .blade-edge:focus-visible span { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 4px; }
+  /* rechts der aktiven Blade: über der Blade, nach rechts jeweils eine Ebene höher */
+  .blade-edge.right { z-index: 30 !important; }
+  .blade-edge.right[data-tab="status"]   { z-index: 31 !important; }
+  .blade-edge.right[data-tab="settings"] { z-index: 32 !important; }
+  .blade-edge.right[data-tab="update"]   { z-index: 33 !important; }
+
+  /* eigene Lasche der aktiven Blade: Streifen geht in die Blade über, die Lasche behält die Farbe */
+  .blade-self { order: 49; z-index: 21; margin-right: 0; pointer-events: none; }
+  .blade-self::before { background: linear-gradient(180deg, var(--bc) 0, var(--bc2) 104px, color-mix(in srgb, var(--bc) 22%, #f3f5f3) 190px, #f2f4f2 340px); }
+  .blade-self span { color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.45); }
+  /* Lasche der aktiven Blade in voller Farbe: eigene Ebene mit derselben Form, nur im Laschenbereich sichtbar */
+  .blade-self::after { content: ""; position: absolute; inset: 0; clip-path: var(--tab, none);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--bc) 60%, #fff) 0%, var(--bc) 45%, var(--bc2) 100%); }
+  .blade-self span { z-index: 1; }
+  .blade-edge.right { margin-left: -23px; }
+  .blade-self { margin-right: -9px; }
+  body[data-tab="control"]  .blade-self span::after { content: "Control"; }
+  body[data-tab="status"]   .blade-self span::after { content: "Status"; }
+  body[data-tab="settings"] .blade-self span::after { content: "Settings"; }
+  body[data-tab="update"]   .blade-self span::after { content: "Update"; }
+  @media (min-width: 900px) {
+    .blade { border-top-left-radius: 0; border-bottom-left-radius: 0;
+             box-shadow: inset 0 1px 0 rgba(255,255,255,.6), inset 0 0 0 1px rgba(0,0,0,.08), 10px 0 24px rgba(0,0,0,.18); }
+  }
+  @media (max-width: 899px) { .blade-self { display: none; } }
+
+  /* ================= Blades als Einheit =================
+     Die Kanten liegen lückenlos aufeinander, der ganze Block hat gemeinsame runde Ecken
+     und silbernen Grund wie weitere Blades darunter. Die aktive Blade ist einfarbig. */
+  body { --bb: #3f8f17; }
+  body[data-tab="status"]   { --bb: #1f78bf; }
+  body[data-tab="settings"] { --bb: #7f8a91; }
+  body[data-tab="update"]   { --bb: #d46f12; }
+  @media (min-width: 900px) {
+    .bladeset { padding-left: 23px; border-radius: 18px; overflow: hidden;
+                background: linear-gradient(90deg, #e9ebf3 0%, #c9cddd 100%);
+                box-shadow: 0 0 0 1px rgba(38,42,58,.55), 0 14px 40px rgba(0,0,0,.25); }
+    .blade-edge, .blade-edge.left, .blade-edge.right, .blade-self { margin-left: -23px; }
+    .blade, .blade.from-left, .blade.from-right { border-radius: 0; }
+  }
+  .blade {
+    background: radial-gradient(ellipse 80% 55% at 35% 0%, rgba(255,255,255,.16), rgba(255,255,255,0) 70%), var(--bb);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 10px 0 24px rgba(0,0,0,.2);
+  }
+  .blade-self::before { background: var(--bb); }
+  .blade-self::after { background: linear-gradient(90deg, rgba(255,255,255,.28) 0, rgba(255,255,255,0) 60%), var(--bb); }
+  /* helle Schrift direkt auf der farbigen Blade, Karten bleiben weiß mit dunkler Schrift */
+  .blade .page-title, .blade-head h1 { color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.25); }
+  .blade .page-desc, .blade .legend { color: rgba(255,255,255,.88); }
+  .blade .page-desc code { color: #fff; }
+  .blade .group-label { color: rgba(255,255,255,.92); }
+  .blade .set-nav button { color: rgba(255,255,255,.92); text-shadow: none; }
+  .blade .set-nav button:hover { background: rgba(255,255,255,.16); color: #fff; }
+  .blade .set-nav button.on { background: linear-gradient(180deg, #fff, #eef0ee); color: var(--bb); border-color: rgba(0,0,0,.08);
+                              box-shadow: 0 2px 8px rgba(0,0,0,.18); text-shadow: none; }
+  .blade .set-nav button.on svg { color: var(--bb); }
+  .blade .log-bar, .blade .log-bar .check { color: #fff; }
+  .blade .log-bar .segmented { background: rgba(255,255,255,.18); border-color: rgba(255,255,255,.35); }
+  .blade .log-bar .segmented button { color: #fff; }
+  .blade .log-bar .segmented button.on { background: #fff; color: var(--bb); text-shadow: none; }
+  .blade > .set-page .field-err, .blade .set-page > .field-err { color: #fff; background: rgba(160,20,24,.75); padding: 6px 10px; border-radius: 8px; }
+  .blade { transition: none; }
+  .blade section, .blade .group { background: #fbfcfb; }
+  @media (max-width: 899px) { .bladeset { border-radius: 14px; } .blade-edge, .blade-edge.left, .blade-edge.right { display: none; } }
+
+  /* ================= Blades nach Originalfoto =================
+     Breite, glänzend silberne Kunststoffstreifen ohne schwarze Linien; die Schrift sitzt auf
+     einer etwas dunkleren Reiter-Lasche. Die aktive Blade: Streifen in ihrer Farbe mit dunkler
+     Schrift, Fläche mit Leuchtfleck, Kopfband mit dem Titel. */
+  @media (min-width: 900px) {
+    .bladeset { padding-left: 32px; background: linear-gradient(90deg, #f4f4f4 0%, #c9cbcd 100%);
+                box-shadow: 0 14px 40px rgba(0,0,0,.28); }
+    .blade-edge, .blade-edge.left, .blade-edge.right, .blade-self { width: 86px; margin-left: -32px; }
+    .blade-self { margin-right: -16px; }
+  }
+  .blade-edge, .blade-edge.left, .blade-edge.right, .blade-self {
+    filter: drop-shadow(-1px 0 0 rgba(0,0,0,.28)) drop-shadow(-7px 0 9px rgba(0,0,0,.28));
+  }
+  .blade-edge:hover, .blade-edge.left:hover, .blade-edge.right:hover {
+    filter: drop-shadow(-1px 0 0 rgba(0,0,0,.3)) drop-shadow(-8px 0 11px rgba(0,0,0,.32)) brightness(1.04);
+  }
+  .blade-edge::before {
+    background:
+      linear-gradient(180deg, rgba(0,0,0,.14) 0%, rgba(0,0,0,0) 14%, rgba(0,0,0,0) 86%, rgba(0,0,0,.14) 100%),
+      linear-gradient(90deg, #d9dadb 0px, #ffffff 20px, #fbfbfb 30px, #eceded 44px, #d7d9da 62px, #b9bbbe 78px, #a3a6a9 86px);
+  }
+  .blade-edge::after {
+    content: ""; position: absolute; inset: 0; clip-path: var(--tab, none);
+    background: linear-gradient(90deg, #d2d4d6 0px, #c3c5c8 14px, #b9bcbf 40px, #c4c6c9 62px, #aeb1b4 86px);
+    box-shadow: none;
+  }
+  .blade-edge span, .blade-edge.left span, .blade-edge.right span, .blade-self span {
+    z-index: 1; font-size: 25px; font-weight: 400; letter-spacing: .02em; padding: 26px 0;
+    color: #3a3d41; text-shadow: 0 1px 0 rgba(255,255,255,.55);
+  }
+  /* eigener Streifen der aktiven Blade: in ihrer Farbe, Lasche etwas dunkler, Schrift dunkel */
+  .blade-self::before {
+    background: linear-gradient(90deg, color-mix(in srgb, var(--bb) 70%, #000) 0px, color-mix(in srgb, var(--bb) 55%, #fff) 20px,
+                color-mix(in srgb, var(--bb) 80%, #fff) 38px, var(--bb) 60px, var(--bb) 86px);
+  }
+  .blade-self::after { background: linear-gradient(90deg, color-mix(in srgb, var(--bb) 85%, #000) 0px, color-mix(in srgb, var(--bb) 90%, #000) 40px, var(--bb) 86px); }
+  .blade-self span { color: color-mix(in srgb, var(--bb) 40%, #000); text-shadow: 0 1px 0 rgba(255,255,255,.25); }
+
+  /* Fläche der aktiven Blade: einfarbig mit großem, weichem Leuchtfleck */
+  .blade {
+    background:
+      radial-gradient(ellipse 55% 50% at 62% 58%, color-mix(in srgb, var(--bb) 70%, #fff) 0%, rgba(255,255,255,0) 100%),
+      radial-gradient(ellipse 120% 90% at 50% 50%, var(--bb) 40%, color-mix(in srgb, var(--bb) 80%, #000) 100%);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 12px 0 26px rgba(0,0,0,.28);
+  }
+  /* Kopfband mit dem Titel, unten rund abgesetzt */
+  .blade-head { margin: 0 -30px 22px; padding: 18px 30px 14px;
+                background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.06));
+                border-bottom: 2px solid rgba(0,0,0,.14); border-radius: 0 0 28px 28px;
+                box-shadow: 0 1px 0 rgba(255,255,255,.25); }
+  .blade-head h1 { padding: 0; font-size: 42px; font-weight: 600; letter-spacing: -.01em; }
+  @media (max-width: 899px) { .blade-head { margin: 0 -16px 16px; padding: 14px 16px 12px; } .blade-head h1 { font-size: 30px; } }
+
+  /* Lasche = nur die Ausbuchtung des Streifens, keine eigene Fläche darüber */
+  .blade-edge::after, .blade-self::after { display: none; }
+
+  /* Blade gebogen: Seitenschatten folgt der Wölbung, Scrollleiste ausgeblendet (Mausrad/Touch scrollen weiter) */
+  @media (min-width: 900px) {
+    .blade { scrollbar-width: none;
+      background:
+        radial-gradient(ellipse 55% 50% at 62% 58%, color-mix(in srgb, var(--bb) 70%, #fff) 0%, rgba(255,255,255,0) 100%),
+        radial-gradient(ellipse 62% 140% at 50% 50%, var(--bb) 62%, color-mix(in srgb, var(--bb) 72%, #000) 100%); }
+    .blade::-webkit-scrollbar { display: none; }
+  }
+
+  /* Blades über die volle Fensterbreite */
+  @media (min-width: 900px) { main { max-width: none; padding-left: 12px; padding-right: 12px; } }
+
+  /* Blade-Beschriftungen in einer kantigen DIN-artigen Schrift (Systemschriften, kein Download nötig):
+     Windows: Bahnschrift · macOS/iOS: DIN Alternate · Android: Roboto Condensed */
+  /* Oxanium – Copyright 2019 The Oxanium Project Authors (https://github.com/sevmeyer/oxanium),
+     SIL Open Font License 1.1 (siehe web/fonts/OFL-Oxanium.txt). Eingebettet als Latin-Teilmenge
+     (variable Strichstärke 200–800), damit die Seite im Wartungsmodus ohne Internet auskommt. */
+  @font-face { font-family: "Oxanium"; font-style: normal; font-weight: 200 800; font-display: swap;
+               src: url(data:font/woff2;base64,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) format("woff2"); }
+  .blade-edge span, .blade-edge.left span, .blade-edge.right span, .blade-self span {
+    font-family: "Oxanium", "Bahnschrift", "DIN Alternate", "DIN Condensed", "Roboto Condensed", "sans-serif-condensed", "Arial Narrow", sans-serif;
+    font-weight: 500; font-stretch: 100%; font-size: 24px; letter-spacing: .02em;
+  }
+
+  /* Blade-Titel ebenfalls in Oxanium */
+  .blade-head h1 { font-family: "Oxanium", "Bahnschrift", "DIN Alternate", "Roboto Condensed", sans-serif; font-weight: 600; letter-spacing: .01em; }
+
+  /* Blade-Beschriftungen: fetter und mit großem Anfangsbuchstaben */
+  .blade-edge span, .blade-edge.left span, .blade-edge.right span, .blade-self span { text-transform: none; font-weight: 700; }
+
+  /* Blade-Block dockt oben an der Kopfzeile und unten an der Fußzeile an */
+  @media (min-width: 900px) {
+    main { padding-top: 0; padding-bottom: 0; }
+    body.has-savebar main { padding-bottom: 0; }
+    .bladeset { border-radius: 0; box-shadow: 0 0 0 1px rgba(0,0,0,.08); }
+    header, footer { position: relative; z-index: 40; }
+  }
+
+  /* Blade-Block auch seitlich bis an den Fensterrand */
+  @media (min-width: 900px) { main { padding-left: 0; padding-right: 0; } .bladeset { box-shadow: none; } }
+  /* ================= Blades nach Vorlage (doc/blades-template.html) =================
+     Wie im Blades-Video: silberne, gewölbte Laschen mit grauer Beschriftung in Kleinbuchstaben,
+     die aktive Blade mit senkrechtem Farbverlauf und Leuchtfleck, dunkleres Titelband,
+     Inhalte als Glas-Kacheln mit weißer Schrift; die gewählte Kachel ist weiß.
+     Diese Schicht steht zuletzt und übersteuert die älteren Blade-Regeln darüber. */
+  body { --c1: #5aac1e; --c2: #2f7a0c; --ink: #1d4a06; }
+  body[data-tab="status"]   { --c1: #2f86d6; --c2: #155da6; --ink: #0a3360; }
+  body[data-tab="settings"] { --c1: #7d878d; --c2: #4f585e; --ink: #22282c; }
+  body[data-tab="update"]   { --c1: #e8801a; --c2: #b95406; --ink: #6a2c00; }
+  body { --bb: var(--c1); --bc: var(--c1); --bc2: var(--c2);
+         --blade-body:
+           radial-gradient(ellipse 60% 55% at 38% 46%, rgba(255,255,255,.34), rgba(255,255,255,0) 70%),
+           radial-gradient(circle at 72% 55%, transparent 0 150px, rgba(255,255,255,.06) 151px 154px, transparent 155px 210px, rgba(255,255,255,.05) 211px 214px, transparent 215px),
+           linear-gradient(180deg, var(--c2) 0%, var(--c1) 22%, var(--c1) 78%, var(--c2) 100%); }
+
+  .blade, .blade.from-left, .blade.from-right { background: var(--blade-body); background-attachment: local; clip-path: none; }
+  .blade-head h1 { font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; font-weight: 400; font-size: 28px;
+                   letter-spacing: 0; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.35); }
+  .blade-head { margin: 0 -16px 16px; padding: 18px 16px 10px; border-radius: 0;
+                background: linear-gradient(180deg, rgba(0,0,0,.18), rgba(0,0,0,.05));
+                border-bottom: 1px solid rgba(255,255,255,.35); box-shadow: 0 1px 0 rgba(0,0,0,.12); }
+
+  @media (min-width: 900px) {
+    .bladeset { padding-left: 0; border-radius: 0; overflow: hidden; box-shadow: none;
+                background: linear-gradient(180deg, #f6f7f8, #d6d9dc); }
+    .blade, .blade.from-left, .blade.from-right { border-radius: 0; box-shadow: none; padding: 0 64px 0 22px; }
+    .blade-head { margin: 0 -64px 22px -22px; padding: 30px 64px 12px 34px; }
+
+    /* Laschen: links gewölbt, jede liegt mit 30 px über der vorigen */
+    .blade-edge, .blade-edge.left, .blade-edge.right, .blade-self {
+      display: block; position: relative; flex: none; width: 64px; padding: 0; margin: 0 -30px 0 0; border: 0;
+      border-radius: 30px 0 0 30px / 50% 0 0 50%; transform: none; filter: none;
+      background:
+        linear-gradient(90deg, rgba(255,255,255,.95) 0, rgba(255,255,255,0) 10px),
+        linear-gradient(90deg, #fbfbfc 0, #e3e6e8 24px, #f1f2f3 46px, #d8dcdf 64px);
+      box-shadow: -3px 0 10px rgba(0,0,0,.28), inset 1px 0 0 rgba(255,255,255,.9);
+    }
+    .blade-edge.right { margin: 0 0 0 -30px; }
+    /* Form kommt aus shapeEdges() (--shape): Bogen plus ausgestellte Lasche um die Beschriftung.
+       Die Fläche liegt in ::before (14 px nach links verlängert), der Schatten folgt der Form per drop-shadow. */
+    .blade-edge, .blade-edge.left, .blade-edge.right, .blade-self {
+      background: none; box-shadow: none; border-radius: 0;
+      filter: drop-shadow(-3px 0 5px rgba(0,0,0,.26)) drop-shadow(-1px 0 0 rgba(0,0,0,.10)); }
+    .blade-edge::after { content: ""; display: block; position: absolute; inset: 0 0 0 -18px; clip-path: var(--tab, inset(50%));
+      background: linear-gradient(90deg, #e9ebed 0, #d4d7da 10px, #c6c9cd 30px, #cfd2d5 52px); }
+    .blade-self::after { display: none; }
+    .bladeset { padding-left: 18px; }
+    .blade-edge::before, .blade-self::before {
+      content: ""; display: block; position: absolute; inset: 0 0 0 -18px; clip-path: var(--shape, inset(0 0 0 14px round 30px 0 0 30px / 50% 0 0 50%));
+      background:
+        linear-gradient(90deg, #f2f3f4 0, #ffffff 9px, #f4f5f6 16px, #e3e6e8 34px, #f1f2f3 58px, #d8dcdf 78px); }
+    .blade-edge:hover, .blade-edge.left:hover, .blade-edge.right:hover { transform: none; background: none;
+      filter: drop-shadow(-3px 0 6px rgba(0,0,0,.3)) drop-shadow(-1px 0 0 rgba(0,0,0,.12)) brightness(1.04); }
+    .blade-edge span, .blade-self span { z-index: 1; }
+    .blade-edge span, .blade-edge.left span, .blade-edge.right span, .blade-self span {
+      position: absolute; left: 13px; top: 104px; width: auto; margin: 0; padding: 0; transform: none;
+      writing-mode: vertical-rl; white-space: nowrap; text-transform: lowercase;
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; font-size: 22px; font-weight: 400; letter-spacing: .01em;
+      color: #858b90; text-shadow: 0 1px 0 #fff;
+    }
+    .blade-edge:focus-visible span { color: #3a3f43; text-decoration: underline; text-decoration-color: var(--c1); text-underline-offset: 5px; }
+    /* eigene Lasche der aktiven Blade: in ihrer Farbe, schließt rechts bündig an die Blade an */
+    .blade-self { margin-right: 0; z-index: 21; }
+    .blade-self::before { background: linear-gradient(90deg, rgba(255,255,255,.5) 0, rgba(255,255,255,0) 22px),
+                  linear-gradient(180deg, var(--c2) 0%, var(--c1) 22%, var(--c1) 78%, var(--c2) 100%); }
+    .blade-self span { color: rgba(255,255,255,.92); text-shadow: 0 1px 2px rgba(0,0,0,.35); }
+    header .tabs { visibility: hidden; }
+  }
+
+  /* Inhalt: helle Schrift direkt auf der Blade, Flächen als Glas */
+  .blade { --text: #fff; --muted: rgba(255,255,255,.86); --line: rgba(255,255,255,.32); color: #fff; }
+  .blade .page-title, .blade .page-desc, .blade .group-label, .blade .legend, .blade .set-text, .blade .empty,
+  .blade figcaption, .blade .up-head, .blade .reboot, .blade .log-bar .check, .blade .check { text-shadow: 0 1px 2px rgba(0,0,0,.35); }
+  .blade .page-title { font-weight: 400; font-size: 24px; color: #fff; }
+  .blade .page-desc { color: rgba(255,255,255,.92); font-size: 15px; }
+  .blade .group-label { color: #fff; opacity: .92; }
+  .blade section, .blade .group {
+    color: #fff; border-radius: 8px; border: 1px solid rgba(255,255,255,.55);
+    background: linear-gradient(180deg, rgba(255,255,255,.26), rgba(255,255,255,.10) 50%, rgba(255,255,255,.06) 51%, rgba(255,255,255,.14));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 1px 3px rgba(0,0,0,.18);
+  }
+  .blade .group .set-row, .blade .set-row { border-top-color: rgba(255,255,255,.3); }
+  .blade .group.danger-zone { border-color: rgba(255,170,172,.85); }
+
+  /* linke Spalte: Kacheln wie im Dashboard */
+  .blade .set-nav { gap: 8px; }
+  @media (min-width: 761px) { .blade .settings { grid-template-columns: 260px minmax(0, 700px); } }
+  .blade .set-nav button {
+    min-height: 52px; padding: 8px 14px 8px 12px; gap: 12px; font-size: 17px; font-weight: 400;
+    color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.4); border: 1px solid rgba(255,255,255,.55); border-radius: 7px;
+    background: linear-gradient(180deg, rgba(255,255,255,.30), rgba(255,255,255,.10) 50%, rgba(255,255,255,.04) 51%, rgba(255,255,255,.14));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 1px 3px rgba(0,0,0,.18);
+  }
+  .blade .set-nav button svg { width: 24px; height: 24px; }
+  .blade .set-nav button:hover { background: linear-gradient(180deg, rgba(255,255,255,.42), rgba(255,255,255,.18) 50%, rgba(255,255,255,.12) 51%, rgba(255,255,255,.22)); color: #fff; }
+  .blade .set-nav button.on, .blade .set-nav button.on:hover {
+    color: #1d1f20; text-shadow: none; border-color: #fff;
+    background: linear-gradient(180deg, #ffffff, #f1f2f3 50%, #e2e4e6 51%, #f4f5f6);
+    box-shadow: 0 0 0 2px rgba(255,255,255,.5), 0 0 18px rgba(255,255,255,.5), 0 2px 6px rgba(0,0,0,.25);
+  }
+  .blade .set-nav button.on svg { color: var(--c2); }
+
+  /* Knöpfe: Glas, gewählt/primär weiß */
+  .blade button { color: #fff; text-shadow: 0 1px 1px rgba(0,0,0,.35); border-color: rgba(255,255,255,.55);
+    background: linear-gradient(180deg, rgba(255,255,255,.32), rgba(255,255,255,.12) 50%, rgba(255,255,255,.06) 51%, rgba(255,255,255,.16));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 1px 2px rgba(0,0,0,.15); }
+  .blade button:hover { border-color: #fff; background: linear-gradient(180deg, rgba(255,255,255,.45), rgba(255,255,255,.2) 50%, rgba(255,255,255,.14) 51%, rgba(255,255,255,.24)); }
+  .blade button.primary, .blade .swatches button[aria-checked="true"], .blade .segmented button.on, .blade .log-bar .segmented button.on {
+    color: #1d1f20; text-shadow: none; border-color: #fff; font-weight: 600;
+    background: linear-gradient(180deg, #ffffff, #f1f2f3 50%, #e2e4e6 51%, #f4f5f6);
+    box-shadow: 0 0 0 2px rgba(255,255,255,.45), 0 0 14px rgba(255,255,255,.45); }
+  .blade button.primary:hover { filter: none; background: #fff; }
+  .blade button.primary.act.done .state::after { color: var(--c2); }
+  .blade button.danger { color: #fff; border-color: #ffb0b2; background: linear-gradient(180deg, #ee5a5f, #c4262c 50%, #b41f25 51%, #cc3338); }
+  .blade button.danger:hover { background: linear-gradient(180deg, #f6686d, #d02d33 50%, #c0242a 51%, #d63b40); }
+  .blade .segmented, .blade .log-bar .segmented { background: rgba(0,0,0,.14); border-color: rgba(255,255,255,.5); }
+  .blade .segmented button { background: transparent; box-shadow: none; border-color: transparent; }
+  .blade .rf-note { --text: #1c221c; --muted: #5a645b; color: var(--text); }
+  .blade .rf-note button { color: #1c221c; text-shadow: none; background: var(--gloss-light); border-color: rgba(0,0,0,.16); }
+
+  /* Felder bleiben weiß mit dunkler Schrift */
+  .blade input[type=text], .blade input[type=password], .blade input[type=number], .blade select { color: #1c221c; background: #fff; border-color: rgba(255,255,255,.9); }
+  .blade input[type=range], .blade .check input { accent-color: #fff; }
+
+  /* Details auf farbigem Grund lesbar halten */
+  .blade .ok { color: #d8ffb8; } .blade .warn { color: #ffe58a; } .blade .err, .blade .history .err-msg { color: #ffd2d3; }
+  .blade .field-err, .blade > .set-page .field-err, .blade .set-page > .field-err { color: #fff; background: rgba(160,20,24,.8); padding: 6px 10px; border-radius: 8px; }
+  .blade .warn-note { color: #fff3c4; }
+  .blade .drop { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.7); color: rgba(255,255,255,.92); }
+  .blade .drop.over { background: rgba(255,255,255,.28); border-color: #fff; }
+  .blade .drop svg { stroke: #fff; }
+  .blade .steps li { color: rgba(255,255,255,.8); } .blade .steps li.on { color: #fff; }
+  .blade .steps li::before { border-color: rgba(255,255,255,.6); }
+  .blade .steps li.on::before { background: #fff; color: var(--c2); box-shadow: 0 0 10px rgba(255,255,255,.6); }
+  .blade .steps li.done::before { color: #fff; border-color: #fff; }
+  .blade .bar { background: rgba(0,0,0,.25); }
+  .blade .bar > div { background: linear-gradient(180deg, #fff, #d9dcdf); box-shadow: 0 0 8px rgba(255,255,255,.5); }
+  .blade .file-card { background: rgba(0,0,0,.28); border-color: rgba(255,255,255,.4); }
+  .blade .file-card svg { stroke: #fff; }
+  .blade .log { background: rgba(12,14,16,.78); border-color: rgba(255,255,255,.35); }
+  .blade .tag { color: #ffe58a; border-color: rgba(255,229,138,.8); }
+</style>
+</head>
+<body>
+<div class="mock" id="demoBanner" hidden>Demo without a module – all values are made up, nothing is sent</div>
+<div class="mock defpass" id="defpassBanner" hidden>The Wi-Fi still uses the default password, so anyone who knows it can join. <button class="linkbtn" id="defpassFix">Change it</button></div>
+<header>
+  <div class="brand" id="brand" title="RF module responds" aria-label="RF module responds">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="12.14 2" transform="rotate(-41 12 12)"/><circle class="core" cx="12" cy="12" r="3.4"/></svg>
+    <span>RF Module <small>Maintenance</small></span>
+  </div>
+
+  <nav class="tabs" role="tablist">
+    <button class="on" data-tab="control" role="tab">Control</button>
+    <button data-tab="status" role="tab">Status</button>
+    <button data-tab="settings" role="tab">Settings</button>
+    <button data-tab="update" role="tab">Update</button>
+  </nav>
+
+  <div class="toolbar" role="toolbar" aria-label="Quick commands">
+    <button class="icon-btn" data-cmd="SYNC" title="Sync controllers" aria-label="Sync controllers">
+      <svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15"/><path d="M4 20v-5h5"/></svg><span class="ib-label">Sync</span>
+    </button>
+    <button class="icon-btn" data-cmd="PAD_OFF" title="Turn all controllers off" aria-label="Turn all controllers off">
+      <svg viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg><span class="ib-label">Controllers off</span>
+    </button>
+    <button class="icon-btn" data-cmd="CLEAR_ALL_LED" title="Ring light off" aria-label="Ring light off">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M5 19 19 5"/></svg><span class="ib-label">Ring off</span>
+    </button>
+    <span class="sep" aria-hidden="true"></span>
+    <div class="sleep-menu">
+      <button class="pill" id="sleepBtn" aria-haspopup="menu" aria-expanded="false" title="Time until deep sleep">
+        <svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg>
+        <b id="countdown">5:00</b>
+      </button>
+      <div class="menu" id="sleepMenu" role="menu" hidden>
+        <button role="menuitem" id="extend">Stay awake 5 min longer</button>
+        <button role="menuitem" id="sleepNow">Go to sleep now</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+<div class="bladeset">
+  <button class="blade-edge" data-tab="control" role="tab" aria-selected="false" title="Control"><span>Control</span></button>
+  <button class="blade-edge" data-tab="status" role="tab" aria-selected="false" title="Status"><span>Status</span></button>
+  <button class="blade-edge" data-tab="settings" role="tab" aria-selected="false" title="Settings"><span>Settings</span></button>
+  <button class="blade-edge" data-tab="update" role="tab" aria-selected="false" title="Update"><span>Update</span></button>
+  <div class="blade-self" aria-hidden="true"><span></span></div>
+  <div class="blade" id="blade">
+  <div class="blade-head"><h1 id="bladeTitle">Control</h1>
+    <div class="rf-note" id="rfAlert" role="alert" hidden title="No clock from the RF module. Is the console on?">
+      <span class="rf-dot" aria-hidden="true"></span>
+      <span class="rf-txt"><b>RF module not responding</b><small id="rfAlertText"></small></span>
+      <button class="small" id="retry">Send again</button>
+    </div>
+  </div>
+<div class="panel on" id="tab-control">
+<div class="settings wide">
+  <nav class="set-nav" role="tablist" aria-label="Control" aria-orientation="vertical">
+      <button role="tab" data-cat="ring" class="on" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>Ring light<i class="dirty"></i></button>
+      <button role="tab" data-cat="adv" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Advanced<i class="dirty"></i></button>
+  </nav>
+
+  <div class="set-pages">
+    <div class="set-page" data-cat="ring">
+      <h3 class="page-title">Ring light</h3>
+      <p class="page-desc">The four segments around the console's power button. The preview shows what was sent last.</p>
+      <div class="group ring-preview">
+        <figure>
+          <svg viewBox="0 0 100 100" id="ringSvg" aria-label="Ring light, tap a segment to select it">
+          <circle cx="50" cy="50" r="47" fill="#0c0f0e"/>
+          <path class="seg" id="q1" data-q="1" d="M50 7 A43 43 0 0 0 7 50 L23 50 A27 27 0 0 1 50 23 Z"/>
+          <path class="seg" id="q2" data-q="2" d="M50 7 A43 43 0 0 1 93 50 L77 50 A27 27 0 0 0 50 23 Z"/>
+          <path class="seg" id="q3" data-q="3" d="M93 50 A43 43 0 0 1 50 93 L50 77 A27 27 0 0 0 77 50 Z"/>
+          <path class="seg" id="q4" data-q="4" d="M50 93 A43 43 0 0 1 7 50 L23 50 A27 27 0 0 0 50 77 Z"/>
+          <g stroke="#0c0f0e" stroke-width="2.5" pointer-events="none"><line x1="50" y1="5" x2="50" y2="25"/><line x1="50" y1="75" x2="50" y2="95"/>
+          <line x1="5" y1="50" x2="25" y2="50"/><line x1="75" y1="50" x2="95" y2="50"/></g>
+          <g class="qnum" pointer-events="none"><text x="26" y="30">1</text><text x="74" y="30">2</text><text x="74" y="76">3</text><text x="26" y="76">4</text></g>
+          <circle cx="50" cy="50" r="19" fill="#1a1f1c" stroke="#2a302d" pointer-events="none"/>
+          <circle cx="50" cy="50" r="7" fill="none" stroke="var(--accent)" stroke-width="2.2" id="power" pointer-events="none"/>
+          </svg>
+          <figcaption id="ringCaption">Ring off</figcaption>
+        </figure>
+      </div>
+
+      <p class="group-label">Colour for all segments</p>
+      <div class="group pad">
+        <div class="swatches" role="radiogroup" aria-label="Ring colour">
+        <button role="radio" data-color="O" data-cmd="CLEAR_ALL_LED"><span class="sw" style="background:var(--off);border-color:#4a524e"></span>Off</button>
+        <button role="radio" data-color="G" data-cmd="ALL_GREEN_ON"><span class="sw" style="background:var(--accent)"></span>Green<span class="tag" title="Command code not verified">?</span></button>
+        <button role="radio" data-color="R" data-cmd="ALL_RED_ON"><span class="sw" style="background:var(--red)"></span>Red<span class="tag" title="Command code not verified">?</span></button>
+        <button role="radio" data-color="A" data-cmd="ALL_AMBER_ON"><span class="sw" style="background:var(--amber)"></span>Orange</button>
+        </div>
+      </div>
+
+      <p class="group-label">Blink red</p>
+      <div class="group">
+        <div class="set-row">
+          <div class="set-text"><b>Segment</b><small>Or tap it in the preview.</small></div>
+          <div class="segmented target" id="target" role="radiogroup" aria-label="Which segments">
+            <button role="radio" data-target="ALL" class="on">All</button><button role="radio" data-target="D1">1</button><button role="radio" data-target="D2">2</button><button role="radio" data-target="D3">3</button><button role="radio" data-target="D4">4</button>
+          </div>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><b>Blink</b><small>Sends right away.</small></div>
+          <div class="blink-btns">
+            <button data-speed="SLOW"><span class="pulse slow"></span>Slow</button>
+            <button data-speed="FAST"><span class="pulse fast"></span>Fast</button>
+          </div>
+        </div>
+      </div>
+      <p class="legend"><span class="tag" style="margin:0 4px 0 0;vertical-align:middle">?</span>Command code not yet verified on hardware</p>
+    </div>
+
+    <div class="set-page" data-cat="adv" hidden>
+      <h3 class="page-title">Advanced</h3>
+      <p class="page-desc">Single commands to the LED controller of the RF module. Not needed day to day, the firmware does this itself.</p>
+      <div class="group">
+        <div class="set-row">
+          <div class="set-text"><b>Boot animation</b><small>Plays the ring's start-up animation (only once per power-up, according to the docs).</small></div>
+          <button class="small act" data-cmd="BOOT">Play<i class="state"></i></button>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><b>Turn LED controller on</b><small>INIT – needed before other LED commands work.</small></div>
+          <button class="small act" data-cmd="INIT">Turn on<i class="state"></i></button>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><b>Turn LED controller off</b><small>UNINIT – ring and power LED go off.</small></div>
+          <button class="small act" data-cmd="UNINIT">Turn off<i class="state"></i></button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="panel" id="tab-status">
+<div class="settings wide">
+  <nav class="set-nav" role="tablist" aria-label="Status" aria-orientation="vertical">
+      <button role="tab" data-cat="hist" class="on" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>History<i class="dirty"></i></button>
+      <button role="tab" data-cat="log" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>Log<span class="badge nav-badge" id="logBadge" hidden></span></button>
+  </nav>
+
+  <div class="set-pages">
+    <div class="set-page" data-cat="hist">
+      <div class="title-row">
+        <h3 class="page-title">History</h3>
+        <span class="wake-badge" id="wakeBadge" title="Why maintenance mode is running">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 2.5"/></svg>
+          <span id="wakeText">–</span>
+        </span>
+      </div>
+      <p class="page-desc">The commands of this session, newest first. Failed ones show why.</p>
+      <div class="group hist-group">
+        <ol class="history" id="history"></ol>
+        <p class="empty" id="historyEmpty">No commands sent yet.</p>
+      </div>
+    </div>
+
+    <div class="set-page" data-cat="log" hidden>
+      <h3 class="page-title">Log</h3>
+      <p class="page-desc">Messages from the firmware. For troubleshooting or to attach to a report.</p>
+      <div class="log-bar">
+        <div class="segmented" id="logFilter" role="radiogroup" aria-label="Filter log">
+          <button role="radio" data-lvl="" class="on">All</button><button role="radio" data-lvl="W">Warnings</button><button role="radio" data-lvl="E">Errors</button>
+        </div>
+        <label class="check"><input type="checkbox" id="follow" checked> Follow</label>
+        <span class="spacer"></span>
+        <button class="small" id="copyLog">Copy</button>
+        <button class="small" id="saveLog">Save</button>
+        <button class="small" id="clearLog">Clear</button>
+      </div>
+      <div class="log" id="log" role="log" aria-live="off"></div>
+      <p class="empty" id="logEmpty" hidden>No entries for this filter.</p>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="panel" id="tab-settings">
+<div class="settings wide">
+  <nav class="set-nav" role="tablist" aria-label="Settings" aria-orientation="vertical">
+      <button role="tab" data-cat="buttons" class="on" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3"/><circle cx="12" cy="14" r="6"/><circle cx="12" cy="14" r="2"/></svg>Buttons<i class="dirty" aria-label="changed"></i></button>
+      <button role="tab" data-cat="display" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>Display<i class="dirty" aria-label="changed"></i></button>
+      <button role="tab" data-cat="maint" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8 15.5a5.5 5.5 0 0 1 8 0"/><path d="M12 19h.01"/><path d="M2 9.5a14.5 14.5 0 0 1 20 0"/></svg>Maintenance mode<i class="dirty" aria-label="changed"></i></button>
+      <button role="tab" data-cat="system" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>System<i class="dirty" aria-label="changed"></i></button>
+  </nav>
+
+  <div class="set-pages">
+    <div class="set-page" data-cat="buttons">
+      <h3 class="page-title">Buttons</h3>
+      <p class="page-desc">What happens when the button on the module is held for different lengths of time.</p>
+      <div class="group">
+        <div class="set-row">
+          <div class="set-text"><label for="hold"><b>Turn controllers off</b></label><small>Hold the button this long. A shorter press starts the sync.</small></div>
+          <div class="range"><input type="range" id="hold" min="1" max="8" step="0.5" value="5" data-key="hold"><output id="holdVal">5.0 s</output></div>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><label for="maint"><b>Start maintenance mode</b></label><small>Hold the button this long to start Wi-Fi and this page.</small></div>
+          <div class="range"><input type="range" id="maint" min="5" max="20" step="1" value="10" data-key="maint"><output id="maintVal">10 s</output></div>
+        </div>
+      </div>
+        <p class="field-err" id="holdErr" hidden>“Start maintenance mode” must be at least 2 s longer than “Turn controllers off”, otherwise the two can't be told apart.</p>
+    </div>
+
+    <div class="set-page" data-cat="display" hidden>
+      <h3 class="page-title">Display</h3>
+      <p class="page-desc">The console's ring light and the status LEDs on the module.</p>
+      <div class="group">
+        <div class="set-row">
+          <div class="set-text"><b>Orientation</b><small>How the console stands. Decides which ring segment shows controller 1–4.</small></div>
+          <div class="segmented orient" id="orient" role="radiogroup" aria-label="Orientation">
+            <button role="radio" data-v="H" class="on"><i class="shape h"></i>Horizontal</button><button role="radio" data-v="V"><i class="shape v"></i>Vertical</button>
+          </div>
+        </div>
+      </div>
+      <p class="group-label">Status LEDs</p>
+      <div class="group">
+        <div class="set-row">
+          <div class="set-text"><b>Status LED colour</b><small>The two WS2812 on the module.</small></div>
+          <div class="colors" role="radiogroup" aria-label="LED colour">
+            <button role="radio" data-c="#ff2020" style="--c:#ff2020" title="Red"></button><button role="radio" data-c="#20d050" style="--c:#20d050" title="Green"></button><button role="radio" data-c="#2080ff" style="--c:#2080ff" title="Blue"></button><button role="radio" data-c="#ffa020" style="--c:#ffa020" title="Orange"></button><button role="radio" data-c="#ffffff" style="--c:#ffffff" title="White"></button>
+            <label class="custom" title="Custom colour"><input type="color" id="ledColor" value="#ff2020" data-key="color"><span>+</span></label>
+          </div>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><label for="ledBright"><b>Brightness</b></label><small>In the dark, 10–20 % is usually enough.</small></div>
+          <div class="range"><input type="range" id="ledBright" min="0" max="100" step="5" value="20" data-key="bright"><output id="brightVal">20 %</output><span class="led-prev" id="ledPrev"></span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="set-page" data-cat="maint" hidden>
+      <h3 class="page-title">Maintenance mode</h3>
+      <p class="page-desc">The Wi-Fi and this page. Wi-Fi changes need a press on the module's button and take effect the next time maintenance mode starts.</p>
+      <div class="group">
+        <div class="set-row">
+          <div class="set-text"><label for="timeout"><b>Sleep automatically</b></label><small>Without any input, the module goes back to deep sleep after this time.</small></div>
+          <select id="timeout" data-key="timeout"><option value="2">after 2 min</option><option value="5" selected>after 5 min</option><option value="10">after 10 min</option><option value="30">after 30 min</option></select>
+        </div>
+      </div>
+      <p class="group-label">Wi-Fi</p>
+      <div class="group">
+        <div class="set-row stack">
+          <div class="set-text"><label for="ssid"><b>Name</b></label><small>The name of the Wi-Fi network the module opens.</small></div>
+          <input type="text" id="ssid" value="XboxRF-Setup" maxlength="32" data-key="ssid" autocomplete="off">
+        </div>
+        <div class="set-row stack">
+          <div class="set-text"><label for="pass"><b>Password</b></label><small>At least 8 characters.</small></div>
+          <div class="pw"><input type="password" id="pass" value="xbox360rf" data-key="pass" autocomplete="new-password"><button class="small" id="pwToggle" type="button" aria-pressed="false">Show</button></div>
+          <p class="field-err" id="passErr" hidden>The password needs at least 8 characters.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="set-page" data-cat="system" hidden>
+      <h3 class="page-title">System</h3>
+      <p class="page-desc">Restart and reset. Firmware updates are on the “Update” tab.</p>
+      <div class="group">
+        <div class="set-row">
+          <div class="set-text"><b>Restart</b><small>Restarts the module. Maintenance mode starts again and this page reconnects.</small></div>
+          <button class="small" id="reboot">Restart</button>
+        </div>
+      </div>
+      <p class="group-label">Danger zone</p>
+      <div class="group danger-zone">
+        <div class="set-row">
+          <div class="set-text"><b>Factory reset</b><small>Resets all settings to their defaults. The firmware stays. Needs a press on the module's button.</small></div>
+          <button class="small danger" id="factory">Reset</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="panel" id="tab-update">
+<div class="settings wide">
+  <nav class="set-nav" role="tablist" aria-label="Update" aria-orientation="vertical">
+      <button role="tab" data-cat="flash" class="on" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>Update firmware<i class="dirty"></i></button>
+      <button role="tab" data-cat="info" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg>Installed version<i class="dirty"></i></button>
+      <button role="tab" data-cat="back" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Previous version<i class="dirty"></i></button>
+  </nav>
+
+  <div class="set-pages">
+    <div class="set-page" data-cat="flash">
+      <h3 class="page-title">Update firmware</h3>
+      <p class="page-desc">Upload a new firmware as <code>.bin</code>. It goes into the free partition; if it doesn't start properly, the module boots the previous version again by itself. Installing needs a short press on the module's button.</p>
+      <div class="group ota">
+        <ol class="steps" id="steps">
+          <li class="on">Choose file</li><li>Check</li><li>Upload</li><li>Restart</li>
+        </ol>
+
+        <!-- step 1 -->
+        <div class="ota-step" id="otaPick">
+          <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose firmware file">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+            <b>Drop the firmware file here</b>
+            <span>or click to choose · <code>.bin</code>, at most <span id="dropMax">960 KB</span></span>
+          </div>
+          <p class="field-err" id="dropErr" hidden></p>
+          <input type="file" id="file" accept=".bin" hidden>
+        </div>
+
+        <!-- step 2 -->
+        <div class="ota-step" id="otaCheck" hidden>
+          <div class="file-card">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8Z"/><path d="M14 3v5h5"/></svg>
+            <div><b id="fName">–</b><small id="fSize">–</small></div>
+            <span class="ver" id="fVer"></span>
+          </div>
+          <ul class="checks" id="checks"></ul>
+          <label class="check confirm" id="olderWrap" hidden><input type="checkbox" id="olderOk"> Install an older or the same version anyway</label>
+          <div class="ota-actions">
+            <button id="otherFile">Other file</button>
+            <button class="primary" id="install">Install</button>
+          </div>
+        </div>
+
+        <!-- step 3 -->
+        <div class="ota-step" id="otaUpload" hidden>
+          <div class="up-head"><b id="upPct">0 %</b><span id="upInfo">uploading …</span></div>
+          <div class="bar"><div id="progress"></div></div>
+          <p class="warn-note">Keep this page open and don't disconnect the module from power.</p>
+          <div class="ota-actions"><button id="cancelUp">Cancel</button></div>
+        </div>
+
+        <!-- step 4 -->
+        <div class="ota-step" id="otaReboot" hidden>
+          <div class="reboot booting">
+            <svg class="boot-ring" viewBox="0 0 120 120" aria-hidden="true">
+              <path class="bq q1" d="M14 58 A46 46 0 0 1 58 14 L58 30 A30 30 0 0 0 30 58 Z"/>
+              <path class="bq q2" d="M62 14 A46 46 0 0 1 106 58 L90 58 A30 30 0 0 0 62 30 Z"/>
+              <path class="bq q3" d="M106 62 A46 46 0 0 1 62 106 L62 90 A30 30 0 0 0 90 62 Z"/>
+              <path class="bq q4" d="M58 106 A46 46 0 0 1 14 62 L30 62 A30 30 0 0 0 58 90 Z"/>
+              <circle class="bcore" cx="60" cy="60" r="20"/>
+              <path class="bpow" d="M60 50v9M54 53.5a9 9 0 1 0 12 0"/>
+            </svg>
+            <div><b id="rbTitle">Module is restarting …</b><small id="rbText">The page reconnects automatically in a moment.</small></div>
+          </div>
+          <div class="ota-actions"><button id="otaDone" hidden>Done</button></div>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="set-page" data-cat="info" hidden>
+      <h3 class="page-title">Installed version</h3>
+      <p class="page-desc">What is running on the module right now.</p>
+      <div class="group">
+        <div class="set-row info"><span class="set-text"><b>Version</b></span><span class="val" id="curVer">–</span></div>
+        <div class="set-row info"><span class="set-text"><b>Built</b></span><span class="val" id="curBuilt">–</span></div>
+        <div class="set-row info"><span class="set-text"><b>ESP-IDF</b></span><span class="val" id="curIdf">–</span></div>
+        <div class="set-row info"><span class="set-text"><b>Active partition</b></span><span class="val" id="curPart">–</span></div>
+      </div>
+      <p class="group-label">Hardware</p>
+      <div class="group">
+        <div class="set-row info"><span class="set-text"><b>Chip</b></span><span class="val" id="curChip">–</span></div>
+        <div class="set-row info"><span class="set-text"><b>Data line</b></span><span class="val">GPIO 6</span></div>
+        <div class="set-row info"><span class="set-text"><b>Clock line</b></span><span class="val">GPIO 7</span></div>
+        <div class="set-row info"><span class="set-text"><b>WS2812 LEDs</b></span><span class="val">GPIO 3 · 2 pcs</span></div>
+      </div>
+    </div>
+
+    <div class="set-page" data-cat="back" hidden>
+      <h3 class="page-title">Previous version</h3>
+      <p class="page-desc">The version from before the last update is still in the other partition. If the new firmware causes problems, you can switch back to it.</p>
+      <div class="group">
+        <div class="set-row info"><span class="set-text"><b>Available</b></span><span class="val" id="prevVer">–</span></div>
+        <div class="set-row info"><span class="set-text"><b>Partition</b></span><span class="val" id="prevPart">–</span></div>
+      </div>
+      <p class="group-label">Switch back</p>
+      <div class="group danger-zone">
+        <div class="set-row">
+          <div class="set-text"><b>Switch to the previous version</b><small id="prevText">–</small></div>
+          <button class="small" id="rollback">Switch back</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+  </div>
+</div>
+</main>
+
+<footer>
+  <span class="conn ok" id="conn"><i class="led"></i><span id="connText">Connecting …</span></span>
+  <span class="meta"><span>Uptime <b id="uptime">–</b></span><span id="memWrap">Memory <span class="meter inline"><span id="memBar" style="width:0"></span></span> <span id="memText">–</span></span><span>Firmware <span id="footVer">–</span> · ESP-IDF <span id="footIdf">–</span></span><span id="footChip">–</span><span>Apache-2.0</span></span>
+</footer>
+
+<div class="savebar" id="savebar" role="region" aria-label="Unsaved changes">
+  <span>Unsaved changes</span>
+  <button class="small" id="discard">Discard</button>
+  <button class="small primary" id="save">Save</button>
+</div>
+
+<dialog class="confirm-dlg" id="confirmDlg" aria-labelledby="cfTitle">
+  <div class="cf-btn" aria-hidden="true"><span></span></div>
+  <h2 id="cfTitle">Press the button on the module</h2>
+  <p>A short press on the module's button allows: <b id="cfWhat">–</b></p>
+  <p class="cf-sub">The LEDs on the module blink white while it waits · <span id="cfLeft">30 s</span> left</p>
+  <button class="small" id="cfCancel">Cancel</button>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+// ---------- API: the module, or a demo backend when the page is opened from disk ----------
+const DEMO = !/^https?:$/.test(location.protocol) || new URLSearchParams(location.search).has('demo');
+const $ = s => document.querySelector(s);
+const logEl = $('#log');
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const form = o => new URLSearchParams(o).toString();
+
+// 'token' comes from confirmOnModule() for actions the module wants confirmed with its button
+async function api(method, path, body, token) {
+  if (DEMO) return demo.handle(method, path, body);
+  const headers = {};
+  if (body) headers['Content-Type'] = 'application/x-www-form-urlencoded';
+  if (token) headers['X-Confirm'] = token;
+  const r = await fetch(path, { method, cache: 'no-store', headers, body: body ? form(body) : undefined });
+  let j = null;
+  try { j = await r.json(); } catch { /* not JSON */ }
+  if (!r.ok) throw new Error((j && j.err) || `HTTP ${r.status}`);
+  return j;
+}
+
+// Uploads the firmware with progress. Returns { promise, abort }.
+function uploadFirmware(file, token, onProgress) {
+  if (DEMO) return demo.upload(file, onProgress);
+  const xhr = new XMLHttpRequest();
+  const promise = new Promise((resolve, reject) => {
+    xhr.open('POST', '/api/ota');
+    xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+    xhr.setRequestHeader('X-Confirm', token);
+    xhr.upload.onprogress = e => e.lengthComputable && onProgress(e.loaded, e.total);
+    xhr.onload = () => {
+      let j = null; try { j = JSON.parse(xhr.responseText); } catch { }
+      xhr.status === 200 && j && j.ok ? resolve(j) : reject(new Error((j && j.err) || `HTTP ${xhr.status}`));
+    };
+    xhr.onerror = () => reject(new Error('Connection lost'));
+    xhr.onabort = () => reject(new Error('aborted'));
+    xhr.send(file);
+  });
+  return { promise, abort: () => xhr.abort() };
+}
+
+// ---------- demo backend (same answers as the firmware) ----------
+const demo = {
+  t0: Date.now(), deadline: Date.now() + 300000, seq: 0, lines: [], down: 0,
+  fw: { fw: '0.2.0', prev: '0.1.4', part: 'ota_0', next: 'ota_1' },
+  cfg: { hold: '5', maint: '10', timeout: '5', orient: 'H', color: '#ff2020', bright: '20', ssid: 'XboxRF-Setup', pass: 'xbox360rf' },
+  log(lvl, tag, msg) { this.lines.push({ seq: ++this.seq, text: `${lvl} (${Date.now() - this.t0 + 42000}) ${tag}: ${msg}` }); if (this.lines.length > 100) this.lines.shift(); },
+  wait: ms => new Promise(r => setTimeout(r, ms)),
+  async handle(method, path, body) {
+    await this.wait(120);
+    if (Date.now() < this.down) throw new Error('offline');
+    const [p, q] = path.split('?');
+    const touch = () => { this.deadline = Math.max(this.deadline, Date.now() + this.cfg.timeout * 60000); };
+    switch (`${method} ${p}`) {
+      case 'GET /api/status': return {
+        ...this.fw, project: '360ti-RF-Modul', date: 'Dec 20 2026', time: '14:32:00', idf: 'v6.1.1', wake: 'Button SW1 · held 10 s',
+        ssid: this.cfg.ssid, nextSize: 983040, chip: 'ESP32-C3 rev 0.4', ip: '192.168.4.1', clients: 1,
+        uptime: Math.floor((Date.now() - this.t0) / 1000) + 42, heapFree: 219000, heapTotal: 321000,
+        remaining: Math.max(0, Math.floor((this.deadline - Date.now()) / 1000)), timeout: +this.cfg.timeout, defpass: this.cfg.pass === 'xbox360rf' };
+      case 'POST /api/cmd': {
+        touch(); this.log('I', 'RF', `Sending ${body.cmd}`); await this.wait(250);
+        return { ok: true };
+      }
+      case 'GET /api/settings': return { ok: true, ...this.cfg };
+      case 'POST /api/settings': this.cfg = { ...this.cfg, ...body }; touch(); this.log('I', 'CFG', 'Settings saved to NVS'); return { ok: true, ...this.cfg };
+      case 'POST /api/factory': this.cfg = { hold: '5', maint: '10', timeout: '5', orient: 'H', color: '#ff2020', bright: '20', ssid: 'XboxRF-Setup', pass: 'xbox360rf' }; this.log('I', 'CFG', 'Factory defaults restored'); return { ok: true, ...this.cfg };
+      case 'GET /api/log': { const since = +(new URLSearchParams(q).get('since') || 0); return { seq: this.seq, lines: this.lines.filter(l => l.seq > since).map(l => l.text) }; }
+      case 'POST /api/log/clear': this.lines = []; return { ok: true };
+      case 'POST /api/extend': this.deadline = Math.max(this.deadline, Date.now()) + 300000; return { ok: true, remaining: Math.floor((this.deadline - Date.now()) / 1000) };
+      case 'POST /api/sleep': this.log('I', 'WEB', 'Sleep requested'); this.deadline = 0; return { ok: true };
+      case 'POST /api/reboot': this.restart(); return { ok: true };
+      case 'POST /api/confirm':
+        if (body.action === 'cancel') { this.cf = null; return { ok: true }; }
+        this.cf = { action: body.action, until: Date.now() + 30000, token: '' };
+        this.log('I', 'MAINT', `Waiting for the button: ${body.action}`);
+        // demo: the "button" is pressed after 2.5 s
+        setTimeout(() => { const c = this.cf; if (c && !c.token) { c.token = 'demo'; c.until = Date.now() + 60000; this.log('I', 'MAINT', `Confirmed at the module: ${c.action}`); } }, 2500);
+        return { ok: true, wait: 30 };
+      case 'GET /api/confirm': {
+        const c = this.cf && Date.now() < this.cf.until ? this.cf : null;
+        return { ok: true, state: !c ? 'none' : c.token ? 'confirmed' : 'pending', action: c ? c.action : '', left: c ? Math.floor((c.until - Date.now()) / 1000) : 0, token: c ? c.token : '' };
+      }
+      case 'POST /api/rollback': { const f = this.fw; this.fw = { fw: f.prev, prev: f.fw, part: f.next, next: f.part }; this.restart(); return { ok: true }; }
+    }
+    throw new Error('HTTP 404');
+  },
+  restart() { this.down = Date.now() + 3000; this.t0 = Date.now() + 3000 - 42000; this.lines = []; this.log('I', 'BOOT', `Firmware ${this.fw.fw}, partition ${this.fw.part}`); },
+  upload(file, onProgress) {
+    let h, sent = 0, rejectFn;
+    const total = file.size;
+    const promise = new Promise((resolve, reject) => {
+      rejectFn = reject;
+      h = setInterval(() => {
+        sent = Math.min(total, sent + total * (0.03 + Math.random() * 0.05));
+        onProgress(sent, total);
+        if (sent >= total) {
+          clearInterval(h);
+          const f = this.fw; this.fw = { fw: file.ver || f.fw, prev: f.fw, part: f.next, next: f.part };
+          this.restart(); resolve({ ok: true, ver: file.ver });
+        }
+      }, 150);
+    });
+    return { promise, abort: () => { clearInterval(h); rejectFn(new Error('aborted')); } };
+  },
+};
+if (DEMO) {
+  $('#demoBanner').hidden = false;
+  [['I', 'BOOT', 'Maintenance mode: Button SW1 · held 10 s'], ['I', 'BOOT', 'Firmware 0.2.0, partition ota_0'],
+   ['I', 'WIFI', 'AP "XboxRF-Setup" started, 192.168.4.1'], ['I', 'HTTP', 'Server listening on :80'], ['I', 'WIFI', 'Client connected']]
+    .forEach(([l, t, m]) => demo.log(l, t, m));
+}
+
+// ---------- log ----------
+const logLines = [];
+let logFilter = '', logSeq = 0;
+function parseLine(text) {
+  const m = text.match(/^([EWIDV]) \((\d+)\) ([^:]+): ?(.*)$/);
+  return m ? { lvl: m[1], sec: Math.floor(+m[2] / 1000), tag: m[3], msg: m[4], text } : { lvl: 'I', sec: null, tag: '', msg: text, text };
+}
+function renderLog() {
+  const rows = logLines.filter(l => !logFilter || l.lvl === logFilter || (logFilter === 'W' && l.lvl === 'E'));
+  logEl.innerHTML = rows.map(l => `<div class="${l.lvl}"><span class="t">${l.lvl} (${l.sec === null ? '' : String(l.sec).padStart(5, ' ') + 's'})</span> <span class="ltag">${esc(l.tag)}</span>: ${esc(l.msg)}</div>`).join('');
+  $('#logEmpty').hidden = rows.length > 0;
+  const nE = logLines.filter(l => l.lvl === 'E').length, nW = logLines.filter(l => l.lvl === 'W').length;
+  const badge = $('#logBadge');
+  badge.hidden = !(nE || nW);
+  badge.textContent = nE || nW;
+  badge.className = 'badge nav-badge' + (nE ? '' : ' warn');
+  badge.title = `${nE} errors, ${nW} warnings`;
+  if ($('#follow').checked) logEl.scrollTop = logEl.scrollHeight;
+}
+async function pollLog() {
+  const j = await api('GET', `/api/log?since=${logSeq}`);
+  if (j.seq < logSeq) { logLines.length = 0; }        // module restarted: numbering starts again
+  logSeq = j.seq;
+  if (!j.lines.length) return;
+  j.lines.forEach(t => logLines.push(parseLine(t)));
+  if (logLines.length > 300) logLines.splice(0, logLines.length - 300);
+  renderLog();
+}
+
+// ---------- history (this browser session) ----------
+const cmdHistory = [];
+function rel(ms) {
+  const s = Math.floor((Date.now() - ms) / 1000);
+  if (s < 5) return 'just now';
+  if (s < 60) return `${s} s ago`;
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  return `${Math.floor(s / 3600)} h ago`;
+}
+function renderHistory() {
+  $('#history').innerHTML = cmdHistory.slice().reverse().map(h =>
+    `<li><span class="res ${h.ok ? 'ok' : 'err'}">${h.ok ? '✓' : '!'}</span><span class="what">${esc(h.label)}${h.ok ? '' : `<span class="err-msg">${esc(h.err)}</span>`}</span><span class="when">${rel(h.at)}</span></li>`).join('');
+  $('#historyEmpty').hidden = cmdHistory.length > 0;
+  const last = cmdHistory[cmdHistory.length - 1];
+  const bad = !!(last && !last.ok && last.timeout);
+  const brand = $('#brand');
+  brand.classList.toggle('bad', bad);
+  brand.title = brand.ariaLabel = bad ? 'RF module not responding' : 'RF module responds';
+  $('#rfAlert').hidden = !bad;
+  if (bad) $('#rfAlertText').textContent = `“${last.label}” ${rel(last.at)} · no clock – is the console on?`;
+}
+function addHistory(cmd, ok, err, timeout) { cmdHistory.push({ cmd, label: cmdLabel(cmd), ok, err, timeout, at: Date.now() }); if (cmdHistory.length > 30) cmdHistory.shift(); renderHistory(); }
+// ---------- confirmation at the module (update, switching back, factory reset, Wi-Fi changes) ----------
+// Asks the module to wait for a short press on its button; resolves with a one-time token for that action.
+// Rejects with Error('cancelled') when the user cancels, or with the reason otherwise.
+const confirmDlg = $('#confirmDlg');
+let confirmCancel = null;
+async function confirmOnModule(action, what) {
+  const r = await api('POST', '/api/confirm', { action });   // throws "Another device is waiting …"
+  $('#cfWhat').textContent = what;
+  $('#cfLeft').textContent = `${r.wait || 30} s`;
+  confirmDlg.showModal();
+  try {
+    return await new Promise((resolve, reject) => {
+      const t = setInterval(async () => {
+        let j;
+        try { j = await api('GET', '/api/confirm'); } catch { return; }   // keep trying while the connection hiccups
+        if (j.state === 'pending') { $('#cfLeft').textContent = `${j.left} s`; return; }
+        clearInterval(t);
+        if (j.state === 'confirmed' && j.token) resolve(j.token);
+        else reject(new Error(j.state === 'busy' ? 'Another device is waiting for a confirmation' : 'Not confirmed in time'));
+      }, 500);
+      confirmCancel = () => { clearInterval(t); api('POST', '/api/confirm', { action: 'cancel' }).catch(() => {}); reject(new Error('cancelled')); };
+    });
+  } finally {
+    confirmCancel = null;
+    confirmDlg.close();
+  }
+}
+const cancelled = e => e.message === 'cancelled';
+$('#cfCancel').onclick = () => confirmCancel && confirmCancel();
+confirmDlg.addEventListener('cancel', e => { e.preventDefault(); if (confirmCancel) confirmCancel(); });   // Esc key
+$('#defpassFix').onclick = () => {
+  location.hash = 'settings';
+  showCat('maint', document.querySelector('#tab-settings .settings'));
+  setTimeout(() => $('#pass').focus(), 350);
+};
+
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2200); }
+
+// ---------- ring preview (shows what was sent last; the module itself reports nothing back) ----------
+const COLORS = { G: 'var(--accent)', R: 'var(--red)', A: 'var(--amber)', O: 'var(--off)' };
+const ring = { q: ['O','O','O','O'], blink: [null,null,null,null], power: true };
+function drawRing() {
+  for (let i = 0; i < 4; i++) {
+    const el = $('#q' + (i + 1));
+    el.style.fill = COLORS[ring.q[i]];
+    el.classList.remove('blink-slow', 'blink-fast');
+    if (ring.blink[i]) el.classList.add('blink-' + ring.blink[i]);
+  }
+  $('#power').style.opacity = ring.power ? 1 : .2;
+}
+const setAll = (c, b=null) => { ring.q = [c,c,c,c]; ring.blink = [b,b,b,b]; };
+let ringAnim = null;  // SYNC/BOOT preview animation; a newer command stops it
+function applyCmd(cmd) {
+  clearInterval(ringAnim); ringAnim = null;
+  switch (cmd) {
+    case 'INIT': ring.power = true; break;
+    case 'UNINIT': ring.power = false; setAll('O'); break;
+    case 'ALL_GREEN_ON': setAll('G'); break;
+    case 'ALL_RED_ON': setAll('R'); break;
+    case 'ALL_AMBER_ON': setAll('A'); break;
+    case 'ALL_GREEN_OFF': case 'ALL_RED_OFF': case 'CLEAR_ALL_LED': setAll('O'); break;
+    case 'SYNC': {
+      let i = 0; ringAnim = setInterval(() => { ring.q = ['O','O','O','O']; ring.q[i % 4] = 'G'; drawRing(); if (++i > 11) { clearInterval(ringAnim); ringAnim = null; setAll('O'); drawRing(); syncControls(); } }, 150);
+      return;
+    }
+    case 'BOOT': {
+      let i = 0; ringAnim = setInterval(() => { ring.q = ring.q.map((_, k) => k <= i % 4 ? 'G' : 'O'); drawRing(); if (++i > 7) { clearInterval(ringAnim); ringAnim = null; setAll('O'); drawRing(); syncControls(); } }, 180);
+      return;
+    }
+    default: {
+      const m = cmd.match(/^(ALL|D[1-4])_(SLOW|FAST)_RED$/);
+      if (m) {
+        const sp = m[2].toLowerCase();
+        if (m[1] === 'ALL') setAll('R', sp);
+        else { const k = +m[1][1] - 1; ring.q[k] = 'R'; ring.blink[k] = sp; }
+      }
+    }
+  }
+  drawRing();
+}
+const TARGET_LABEL = { ALL: 'all segments', D1: 'Segment 1', D2: 'Segment 2', D3: 'Segment 3', D4: 'Segment 4' };
+const COLOR_LABEL = { O: 'off', G: 'green', R: 'red', A: 'orange' };
+function cmdLabel(cmd) {
+  const fixed = { SYNC: 'Sync controllers', PAD_OFF: 'All controllers off', BOOT: 'Boot animation', INIT: 'LED controller on',
+    UNINIT: 'LED controller off', CLEAR_ALL_LED: 'Ring off', ALL_GREEN_ON: 'Ring green', ALL_RED_ON: 'Ring red', ALL_AMBER_ON: 'Ring orange',
+    RF_POS_H: 'Orientation horizontal', RF_POS_V: 'Orientation vertical' };
+  if (fixed[cmd]) return fixed[cmd];
+  const m = cmd.match(/^(ALL|D[1-4])_(SLOW|FAST)_RED$/);
+  return m ? `Blink red ${m[2] === 'SLOW' ? 'slowly' : 'fast'} (${TARGET_LABEL[m[1]]})` : cmd;
+}
+function describeRing() {
+  if (!ring.power) return 'LED controller off';
+  const same = ring.q.every(c => c === ring.q[0]) && ring.blink.every(b => b === ring.blink[0]);
+  if (same && !ring.blink[0]) return ring.q[0] === 'O' ? 'Ring off' : `All segments ${COLOR_LABEL[ring.q[0]]}`;
+  if (same) return `All segments blink red (${ring.blink[0] === 'slow' ? 'slow' : 'fast'})`;
+  const blinking = ring.blink.map((b, i) => b ? i + 1 : null).filter(Boolean);
+  return blinking.length ? `Segment ${blinking.join(', ')} blinks red` : 'Mixed';
+}
+function syncControls() {
+  const same = ring.power && ring.q.every(c => c === ring.q[0]) && ring.blink.every(b => !b);
+  document.querySelectorAll('.swatches button').forEach(b => b.setAttribute('aria-checked', same && b.dataset.color === ring.q[0]));
+  $('#ringCaption').textContent = describeRing();
+}
+
+// ---------- send a command ----------
+let busy = false;
+async function send(cmd, btn) {
+  if (busy) return false;
+  busy = true; document.body.classList.add('busy');
+  btn && btn.classList.remove('done', 'failed'); btn && btn.classList.add('sending');
+  let ok = false;
+  try {
+    const j = await api('POST', '/api/cmd', { cmd });
+    if (j.ok) {
+      ok = true;
+      applyCmd(cmd); syncControls();
+      addHistory(cmd, true);
+      toast(`${cmdLabel(cmd)} ✓`);
+    } else {
+      addHistory(cmd, false, 'Timeout – no clock from the RF module', true);
+      toast(`${cmdLabel(cmd)} failed`);
+    }
+  } catch (e) {
+    addHistory(cmd, false, `Not sent: ${e.message}`, false);
+    toast(`${cmdLabel(cmd)}: ${e.message}`);
+  }
+  if (btn) { btn.classList.remove('sending'); if (ok) { btn.classList.add('done'); setTimeout(() => btn.classList.remove('done'), 1800); } }
+  busy = false; document.body.classList.remove('busy');
+  pollSoon();
+  return ok;
+}
+
+// ---------- tabs ----------
+const TAB_ORDER = ['control', 'status', 'settings', 'update'];
+let bladeIdx = -1;
+function showTab(name) {
+  if (!document.getElementById('tab-' + name)) name = 'control';
+  // Blades: arrange the edges left/right of the active blade, slide the new blade in
+  const idx = TAB_ORDER.indexOf(name);
+  document.body.dataset.tab = name;
+  document.querySelectorAll('.blade-edge').forEach(e => {
+    const i = TAB_ORDER.indexOf(e.dataset.tab);
+    e.hidden = i === idx;
+    e.classList.toggle('left', i < idx); e.classList.toggle('right', i > idx);
+    e.style.order = i < idx ? i : 100 + i;
+    e.style.zIndex = i < idx ? 1 + i : 10 - i;
+    e.setAttribute('aria-selected', i === idx);
+  });
+  $('#bladeTitle').textContent = document.querySelector(`.tabs [data-tab="${name}"]`).textContent;
+  const blade = $('#blade');
+  if (bladeIdx >= 0 && bladeIdx !== idx) {
+    blade.classList.remove('from-left', 'from-right'); void blade.offsetWidth;
+    blade.classList.add(idx > bladeIdx ? 'from-right' : 'from-left');
+  }
+  bladeIdx = idx;
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === 'tab-' + name));
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
+  if (name === 'status') { renderHistory(); if ($('#follow').checked) logEl.scrollTop = logEl.scrollHeight; }
+}
+document.querySelectorAll('.tabs button, .blade-edge').forEach(b => b.onclick = () => { location.hash = b.dataset.tab; });
+// Blade edges: arc on the left side plus a tab around the label that sticks out to the left,
+// with a short round step at the top and a long, soft run-out at the bottom (like the original).
+// The shape depends on the height, so it is computed here and handed to CSS as --shape.
+const EDGE = { R: 30, TAB: 18, OUT: 18, W: 64, STEP: 16, RUN: 190, PAD_TOP: 22, PAD_BOT: 70, VIS: 34 };
+function shapeEdges() {
+  if (!matchMedia('(min-width: 900px)').matches) return;
+  const sm = t => t * t * (3 - 2 * t);
+  document.querySelectorAll('.blade-edge:not([hidden]), .blade-self').forEach(el => {
+    const H = el.clientHeight, span = el.querySelector('span');
+    if (!H || !span) return;
+    const { R, TAB, OUT, W, STEP, RUN, PAD_TOP, PAD_BOT, VIS } = EDGE;
+    const arc = y => { const v = (y - H / 2) / (H / 2); return R * (1 - Math.sqrt(Math.max(0, 1 - v * v))); };
+    const t0 = span.offsetTop - PAD_TOP, t1 = span.offsetTop + span.offsetHeight + PAD_BOT;
+    const g = y => y < t0 || y > t1 + RUN ? 0 : y < t0 + STEP ? sm((y - t0) / STEP) : y <= t1 ? 1 : sm(1 - (y - t1) / RUN);
+    const left = y => OUT + arc(y) - TAB * g(y);          // x inside ::before, which starts OUT px left of the edge
+    const ys = []; for (let y = 0; y < H; y += 3) ys.push(y); ys.push(H);
+    const px = (x, y) => `${x.toFixed(1)}px ${y.toFixed(1)}px`;
+    const pts = [px(OUT + W, 0), px(OUT + W, H)].concat(ys.slice().reverse().map(y => px(left(y), y)));
+    el.style.setProperty('--shape', `polygon(${pts.join(',')})`);
+    // the tab itself (only where it sticks out) gets a slightly darker grey, like the original
+    const ty = ys.filter(y => g(y) > 0.01);
+    if (ty.length) el.style.setProperty('--tab', `polygon(${ty.map(y => px(left(y) + (VIS + TAB + 4) * Math.min(1, g(y) * 1.8), y))
+      .concat(ty.slice().reverse().map(y => px(left(y), y))).join(',')})`);
+    // label centred on the visible part of the tab (the next strip covers everything right of it)
+    const tc = span.offsetTop + span.offsetHeight / 2;
+    const x0 = arc(tc) - TAB, vis = el.classList.contains('blade-self') ? W - x0 - 16 : VIS + TAB;
+    span.style.left = (x0 + vis / 2 - span.offsetWidth / 2).toFixed(1) + 'px';
+  });
+}
+const showTabPlain = showTab;
+showTab = name => { showTabPlain(name); requestAnimationFrame(shapeEdges); };
+new ResizeObserver(() => shapeEdges()).observe(document.querySelector('.bladeset'));
+window.onhashchange = () => showTab(location.hash.slice(1));
+showTab(location.hash.slice(1));
+
+function showCat(cat, root) {
+  root.querySelectorAll('.set-nav button').forEach(b => { const on = b.dataset.cat === cat; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+  root.querySelectorAll('.set-page').forEach(pg => pg.hidden = pg.dataset.cat !== cat);
+  if (cat === 'log' && $('#follow').checked) logEl.scrollTop = logEl.scrollHeight;
+}
+document.querySelectorAll('.set-nav button').forEach(b => b.onclick = () => showCat(b.dataset.cat, b.closest('.settings')));
+
+// ---------- control wiring ----------
+document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = () => send(b.dataset.cmd, b));
+let target = 'ALL';
+function setTarget(t) {
+  target = t;
+  document.querySelectorAll('#target button').forEach(b => { const on = b.dataset.target === t; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+  document.querySelectorAll('.seg').forEach(p => p.classList.toggle('sel', t === 'ALL' || t === 'D' + p.dataset.q));
+}
+document.querySelectorAll('#target button').forEach(b => b.onclick = () => setTarget(b.dataset.target));
+document.querySelectorAll('.seg').forEach(p => p.onclick = () => setTarget(target === 'D' + p.dataset.q ? 'ALL' : 'D' + p.dataset.q));
+document.querySelectorAll('[data-speed]').forEach(b => b.onclick = () => send(`${target}_${b.dataset.speed}_RED`, b));
+setTarget('ALL');
+$('#retry').onclick = () => { const last = cmdHistory[cmdHistory.length - 1]; if (last) send(last.cmd, $('#retry')); };
+
+// ---------- settings ----------
+const KEYS = ['hold', 'maint', 'timeout', 'orient', 'color', 'bright', 'ssid', 'pass'];
+let saved = null;
+const pickCfg = j => Object.fromEntries(KEYS.map(k => [k, String(j[k])]));
+const fmtS = v => (+v).toFixed(+v % 1 ? 1 : 0) + ' s';
+function readForm() {
+  const f = {};
+  document.querySelectorAll('[data-key]').forEach(i => f[i.dataset.key] = i.value);
+  f.orient = $('#orient .on').dataset.v;
+  return f;
+}
+function writeForm(c) {
+  document.querySelectorAll('[data-key]').forEach(i => i.value = c[i.dataset.key]);
+  document.querySelectorAll('#orient button').forEach(b => { const on = b.dataset.v === c.orient; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+  refreshSettings();
+}
+function validate(f) {
+  const holdBad = +f.maint < +f.hold + 2, passBad = f.pass.length < 8 || f.pass.length > 63, ssidBad = !f.ssid.length;
+  $('#holdErr').hidden = !holdBad; $('#passErr').hidden = !passBad;
+  $('#pass').classList.toggle('invalid', passBad);
+  $('#ssid').classList.toggle('invalid', ssidBad);
+  return !holdBad && !passBad && !ssidBad;
+}
+const KEY_CAT = { hold: 'buttons', maint: 'buttons', orient: 'display', color: 'display', bright: 'display', timeout: 'maint', ssid: 'maint', pass: 'maint' };
+function markCats(f) {
+  const changed = new Set(KEYS.filter(k => saved && saved[k] !== f[k]).map(k => KEY_CAT[k]));
+  const bad = new Set([...(+f.maint < +f.hold + 2 ? ['buttons'] : []), ...(f.pass.length < 8 || !f.ssid.length ? ['maint'] : [])]);
+  document.querySelectorAll('#tab-settings .set-nav button').forEach(b => { b.classList.toggle('changed', changed.has(b.dataset.cat)); b.classList.toggle('invalid', bad.has(b.dataset.cat)); });
+}
+function refreshSettings() {
+  const f = readForm();
+  $('#holdVal').textContent = fmtS(f.hold);
+  $('#maintVal').textContent = fmtS(f.maint);
+  $('#brightVal').textContent = f.bright + ' %';
+  const prev = $('#ledPrev');
+  prev.style.background = f.color; prev.style.opacity = .25 + f.bright / 133; prev.style.boxShadow = `0 0 ${4 + f.bright / 6}px ${f.color}`;
+  let preset = false;
+  document.querySelectorAll('.colors button').forEach(b => { const on = b.dataset.c === f.color.toLowerCase(); preset ||= on; b.setAttribute('aria-checked', on); });
+  document.querySelector('.colors .custom').classList.toggle('on', !preset);
+  const ok = validate(f);
+  const dirty = !!saved && KEYS.some(k => saved[k] !== f[k]);
+  $('#savebar').classList.toggle('show', dirty);
+  document.body.classList.toggle('has-savebar', dirty);
+  markCats(f);
+  $('#save').disabled = !ok;
+}
+async function loadSettings() {
+  try { saved = pickCfg(await api('GET', '/api/settings')); writeForm(saved); }
+  catch (e) { toast(`Settings not loaded: ${e.message}`); }
+}
+document.querySelectorAll('[data-key]').forEach(i => i.addEventListener('input', refreshSettings));
+document.querySelectorAll('#orient button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#orient button').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); });
+  refreshSettings();
+});
+document.querySelectorAll('.colors button').forEach(b => b.onclick = () => { $('#ledColor').value = b.dataset.c; refreshSettings(); });
+$('#pwToggle').onclick = () => {
+  const show = $('#pass').type === 'password';
+  $('#pass').type = show ? 'text' : 'password';
+  $('#pwToggle').textContent = show ? 'Hide' : 'Show';
+  $('#pwToggle').setAttribute('aria-pressed', show);
+};
+$('#discard').onclick = () => { if (saved) { writeForm(saved); toast('Changes discarded'); } };
+$('#save').onclick = async () => {
+  const f = readForm();
+  if (!validate(f)) return;
+  $('#save').disabled = true;
+  try {
+    const wifiChanged = f.ssid !== saved.ssid || f.pass !== saved.pass;
+    const token = wifiChanged ? await confirmOnModule('wifi', 'Change the Wi-Fi name or password') : null;
+    if (f.orient !== saved.orient) await send(f.orient === 'H' ? 'RF_POS_H' : 'RF_POS_V');
+    saved = pickCfg(await api('POST', '/api/settings', f, token));
+    writeForm(saved);
+    toast(wifiChanged ? 'Saved – the new Wi-Fi applies from the next maintenance mode' : 'Settings saved');
+  } catch (e) {
+    if (!cancelled(e)) toast(`Not saved: ${e.message}`);
+    refreshSettings();
+  }
+};
+$('#reboot').onclick = async () => {
+  if (!confirm('Restart the module now? The page reconnects by itself afterwards.')) return;
+  try { await api('POST', '/api/reboot'); expectRestart('Module is restarting …'); }
+  catch (e) { toast(`Restart failed: ${e.message}`); }
+};
+$('#factory').onclick = async () => {
+  if (!confirm('Reset all settings to factory defaults? This also resets the Wi-Fi password.')) return;
+  try {
+    const token = await confirmOnModule('factory', 'Reset all settings');
+    saved = pickCfg(await api('POST', '/api/factory', null, token)); writeForm(saved); toast('Factory defaults loaded');
+  } catch (e) { if (!cancelled(e)) toast(`Reset failed: ${e.message}`); }
+};
+
+// ---------- status: footer, firmware info, countdown ----------
+let st = null, remaining = null, fails = 0, offline = false, restarting = null, sleeping = false;
+const kb = n => Math.round(n / 1024);
+const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+function fmtBuilt(date, time) {
+  const d = new Date(`${date} ${time}`);
+  return isNaN(d) ? `${date}, ${time}` : d.toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+}
+function applyStatus(s) {
+  st = s;
+  remaining = s.remaining;
+  $('#connText').textContent = `Connected to “${s.ssid}” · ${s.ip} · ${s.clients} ${s.clients === 1 ? 'device' : 'devices'}`;
+  $('#conn').className = 'conn ok';
+  $('#uptime').textContent = s.uptime >= 3600 ? `${Math.floor(s.uptime / 3600)}:${mmss(s.uptime % 3600).padStart(5, '0')}` : mmss(s.uptime);
+  $('#memBar').style.width = Math.round((1 - s.heapFree / s.heapTotal) * 100) + '%';
+  $('#memText').textContent = `${kb(s.heapFree)} / ${kb(s.heapTotal)} KB free`;
+  $('#memWrap').title = `${kb(s.heapFree)} of ${kb(s.heapTotal)} KB free`;
+  $('#footVer').textContent = s.fw; $('#footIdf').textContent = s.idf.replace(/^v?/, 'v'); $('#footChip').textContent = s.chip;
+  $('#defpassBanner').hidden = !s.defpass;
+  $('#wakeText').textContent = s.wake ? `Woken: ${s.wake}` : 'Maintenance mode';
+  $('#curVer').innerHTML = `<b>${esc(s.fw)}</b>`;
+  $('#curBuilt').textContent = fmtBuilt(s.date, s.time);
+  $('#curIdf').textContent = s.idf; $('#curPart').textContent = s.part; $('#curChip').textContent = s.chip;
+  $('#dropMax').textContent = `${kb(s.nextSize)} KB`;
+  if (s.prev) {
+    $('#prevVer').innerHTML = `<b>${esc(s.prev)}</b>`; $('#prevPart').textContent = s.next;
+    $('#prevText').textContent = `Restarts the module with ${s.prev}. The current version is kept, so you can switch back again.`;
+    $('#rollback').disabled = false;
+  } else {
+    $('#prevVer').textContent = 'none'; $('#prevPart').textContent = s.next || '–';
+    $('#prevText').textContent = 'Only available after the first update through this page.';
+    $('#rollback').disabled = true;
+  }
+  renderCountdown();
+}
+function renderCountdown() {
+  if (remaining === null) return;
+  $('#countdown').textContent = mmss(remaining);
+  $('#sleepBtn').classList.toggle('low', remaining > 0 && remaining <= 60);
+}
+function setOffline(text) {
+  offline = true;
+  $('#conn').className = 'conn err';
+  $('#connText').textContent = text;
+  document.querySelector('main').style.opacity = sleeping ? .3 : 1;
+  document.querySelectorAll('.toolbar button').forEach(b => b.disabled = true);
+}
+function setOnline() {
+  if (!offline) return;
+  offline = false;
+  document.querySelector('main').style.opacity = 1;
+  document.querySelectorAll('.toolbar button').forEach(b => b.disabled = false);
+}
+function goneToSleep() {
+  sleeping = true;
+  setOffline(`Disconnected – the module is asleep. Hold the button for ${saved ? fmtS(saved.maint) : '10 s'} to wake it.`);
+  toast('Module asleep – Wi-Fi off');
+}
+// Called after reboot, update or rollback: wait until the module answers again
+function expectRestart(text, expectVer) {
+  restarting = { since: Date.now(), expectVer };
+  setOffline(`${text} The page reconnects in a moment.`);
+}
+
+let pollTimer = null;
+function pollSoon(ms = 300) { clearTimeout(pollTimer); pollTimer = setTimeout(poll, ms); }
+async function poll() {
+  if (sleeping) return;
+  try {
+    const s = await api('GET', '/api/status');
+    fails = 0;
+    const wasRestart = restarting;
+    if (restarting && Date.now() - restarting.since < 2500) throw new Error('still restarting');   // old instance may still answer
+    restarting = null;
+    setOnline();
+    applyStatus(s);
+    await pollLog();
+    if (wasRestart) onRestarted(s, wasRestart);
+  } catch (e) {
+    fails++;
+    if (restarting) {
+      if (Date.now() - restarting.since > REBOOT_TIMEOUT_MS) { restarting = null; setOffline('Module no longer responds. Is the Wi-Fi still connected?'); onRestartFailed(); }
+    } else if (remaining !== null && remaining <= 2) {
+      goneToSleep(); return;
+    } else if (fails >= 2) {
+      setOffline('Connection lost – retrying …');
+    }
+  }
+  pollTimer = setTimeout(poll, restarting ? 1500 : 2000);
+}
+setInterval(() => {
+  if (remaining !== null && !offline && remaining > 0) { remaining--; renderCountdown(); }
+  if (cmdHistory.length) renderHistory();
+}, 1000);
+
+// sleep menu
+const sleepBtn = $('#sleepBtn'), sleepMenu = $('#sleepMenu');
+function setMenu(open) { sleepMenu.hidden = !open; sleepBtn.setAttribute('aria-expanded', open); if (open) sleepMenu.querySelector('button').focus(); }
+sleepBtn.onclick = e => { e.stopPropagation(); setMenu(sleepMenu.hidden); };
+document.addEventListener('click', e => { if (!sleepMenu.hidden && !sleepMenu.contains(e.target)) setMenu(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !sleepMenu.hidden) { setMenu(false); sleepBtn.focus(); } });
+$('#extend').onclick = async () => {
+  setMenu(false);
+  try { const j = await api('POST', '/api/extend'); remaining = j.remaining; renderCountdown(); toast('Awake for 5 more minutes'); }
+  catch (e) { toast(`Not extended: ${e.message}`); }
+};
+$('#sleepNow').onclick = async () => {
+  setMenu(false);
+  if (!confirm('Put the module to sleep now? This page will lose its connection.')) return;
+  try { await api('POST', '/api/sleep'); remaining = 0; renderCountdown(); goneToSleep(); }
+  catch (e) { toast(`Failed: ${e.message}`); }
+};
+
+// ---------- log tools ----------
+$('#clearLog').onclick = async () => { try { await api('POST', '/api/log/clear'); } catch { } logLines.length = 0; renderLog(); };
+document.querySelectorAll('#logFilter button').forEach(b => b.onclick = () => {
+  logFilter = b.dataset.lvl;
+  document.querySelectorAll('#logFilter button').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); });
+  renderLog();
+});
+$('#follow').onchange = renderLog;
+$('#copyLog').onclick = async () => {
+  try { await navigator.clipboard.writeText(logLines.map(l => l.text).join('\n')); toast('Log copied'); }
+  catch { toast('Copying not possible'); }
+};
+$('#saveLog').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([logLines.map(l => l.text).join('\n') + '\n'], { type: 'text/plain' }));
+  a.download = 'rfmodule-log.txt'; a.click(); URL.revokeObjectURL(a.href);
+};
+
+// ---------- firmware update ----------
+const ESP32C3_CHIP_ID = 5, APP_DESC_MAGIC = 0xABCD5432;
+let picked = null, upload = null;
+const parseVer = v => { const m = String(v).match(/(\d+)\.(\d+)\.(\d+)/); return m ? m.slice(1).map(Number) : null; };
+const cmpVer = (a, b) => { for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] - b[i]; return 0; };
+function navBusy(on) { const b = document.querySelector('#tab-update [data-cat=flash]'); b.classList.toggle('changed', on); b.title = on ? 'Update running' : ''; }
+function otaStep(n) {
+  ['otaPick', 'otaCheck', 'otaUpload', 'otaReboot'].forEach((id, i) => $('#' + id).hidden = i !== n);
+  document.querySelectorAll('#steps li').forEach((li, i) => { li.classList.toggle('on', i === n); li.classList.toggle('done', i < n); });
+}
+// Reads chip and app descriptor from the image header (esp_image_header_t + segment header + esp_app_desc_t)
+async function readImage(f) {
+  const b = new DataView(await f.slice(0, 256).arrayBuffer());
+  if (b.byteLength < 256 || b.getUint8(0) !== 0xE9 || b.getUint32(32, true) !== APP_DESC_MAGIC) return null;
+  const str = (off, len) => { let s = ''; for (let i = 0; i < len; i++) { const c = b.getUint8(off + i); if (!c) break; s += String.fromCharCode(c); } return s; };
+  return { chip: b.getUint16(12, true), version: str(48, 32), project: str(80, 32), time: str(112, 16), date: str(128, 16) };
+}
+const drop = $('#drop'), file = $('#file');
+drop.onclick = () => file.click();
+drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); file.click(); } };
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); pick(e.dataTransfer.files[0]); };
+file.onchange = () => { pick(file.files[0]); file.value = ''; };
+function pickError(msg) { $('#dropErr').hidden = !msg; $('#dropErr').textContent = msg || ''; otaStep(0); }
+async function pick(f) {
+  if (!f) return;
+  if (!st) return pickError('Not connected to the module yet.');
+  const max = st.nextSize;
+  if (!/\.bin$/i.test(f.name)) return pickError('That is not a .bin file. Please choose the firmware file from the build folder (build/360ti-RF-Modul.bin).');
+  if (f.size > max) return pickError(`The file is ${kb(f.size)} KB, the partition only holds ${kb(max)} KB.`);
+  const img = await readImage(f);
+  if (!img) return pickError('The file is not an ESP-IDF firmware.');
+  if (img.chip !== ESP32C3_CHIP_ID) return pickError('The firmware is built for a different chip, not the ESP32-C3.');
+  if (img.project !== st.project) return pickError(`The firmware belongs to a different project (“${img.project}”).`);
+  pickError('');
+
+  const nv = parseVer(img.version), cv = parseVer(st.fw);
+  const c = nv && cv ? cmpVer(nv, cv) : null;
+  picked = f; picked.ver = img.version;
+  $('#fName').textContent = f.name;
+  $('#fSize').textContent = `${kb(f.size)} KB · ${Math.round(f.size / max * 100)} % of the partition · built ${fmtBuilt(img.date, img.time)}`;
+  $('#fVer').textContent = `${st.fw} → ${img.version}`;
+  $('#fVer').className = 'ver' + (c === null || c <= 0 ? ' warn' : '');
+  const checks = [['ok', 'Firmware for ESP32-C3'], ['ok', `Project ${img.project}`], ['ok', `Fits the free partition (${st.next})`],
+    c === null ? ['warn', `Version “${img.version}” cannot be compared`]
+    : c > 0 ? ['ok', `Newer version (${img.version})`] : ['warn', c === 0 ? `Same version as installed (${img.version})` : `Older version than installed (${img.version})`]];
+  $('#checks').innerHTML = checks.map(([k, t]) => `<li class="${k}">${esc(t)}</li>`).join('');
+  const needOk = c === null || c <= 0;
+  $('#olderWrap').hidden = !needOk; $('#olderOk').checked = false;
+  $('#install').disabled = needOk;
+  otaStep(1);
+}
+$('#olderOk').onchange = () => $('#install').disabled = !$('#olderOk').checked;
+$('#otherFile').onclick = () => { picked = null; otaStep(0); file.click(); };
+$('#install').onclick = async () => {
+  let token;
+  try { token = await confirmOnModule('ota', `Install firmware ${picked.ver}`); }
+  catch (e) { if (!cancelled(e)) toast(e.message); return; }
+  otaStep(2); navBusy(true);
+  $('#progress').style.width = '0'; $('#upPct').textContent = '0 %'; $('#upInfo').textContent = 'Starting …';
+  const t0u = Date.now();
+  upload = uploadFirmware(picked, token, (sent, total) => {
+    const p = sent / total * 100, secs = (Date.now() - t0u) / 1000, rate = sent / Math.max(secs, .1);
+    $('#progress').style.width = p + '%'; $('#upPct').textContent = Math.floor(p) + ' %';
+    $('#upInfo').textContent = p >= 100 ? 'Checking the firmware …' : `${kb(sent)} of ${kb(total)} KB · about ${Math.max(0, Math.ceil((total - sent) / rate))} s left`;
+  });
+  try {
+    const j = await upload.promise;
+    upload = null;
+    showRebooting(j.ver || picked.ver);
+  } catch (e) {
+    upload = null; navBusy(false);
+    if (e.message === 'aborted') { toast('Update cancelled – nothing changed'); otaStep(1); }
+    else { otaStep(1); toast(`Update failed: ${e.message}`); $('#checks').insertAdjacentHTML('beforeend', `<li class="warn">${esc('Failed: ' + e.message)}</li>`); }
+  }
+};
+$('#cancelUp').onclick = () => upload && upload.abort();
+// Restart after update/rollback: ring boot animation; without an answer after REBOOT_TIMEOUT_MS the red ring.
+const REBOOT_TIMEOUT_MS = 3 * 60 * 1000;
+function rebootState(s) { const r = $('.reboot'); r.classList.remove('booting', 'ok', 'rrod'); r.classList.add(s); }
+function showRebooting(expectVer) {
+  otaStep(3); rebootState('booting'); $('#otaDone').hidden = true;
+  $('#rbTitle').textContent = 'Module is restarting …'; $('#rbText').textContent = 'The page reconnects automatically in a moment.';
+  expectRestart('Module is restarting …', expectVer);
+}
+function onRestarted(s, r) {
+  toast('Reconnected');
+  loadSettings();
+  if (!r.expectVer) return;
+  navBusy(false);
+  document.querySelectorAll('#steps li').forEach(li => { li.classList.remove('on'); li.classList.add('done'); });
+  $('#otaDone').textContent = 'Done'; $('#otaDone').hidden = false;
+  if (s.fw === r.expectVer) {
+    rebootState('ok'); $('#rbTitle').textContent = `Firmware ${s.fw} is running`; $('#rbText').textContent = 'Reconnected. The update was successful.';
+  } else {
+    rebootState('rrod'); $('#rbTitle').textContent = `Still running ${s.fw}`;
+    $('#rbText').textContent = `Version ${r.expectVer} did not start properly, so the module went back to the previous firmware. The log shows more.`;
+  }
+}
+function onRestartFailed() {
+  navBusy(false);
+  rebootState('rrod'); $('#rbTitle').textContent = 'The module no longer responds';
+  $('#rbText').textContent = 'No answer for 3 minutes. Reconnect to the module\'s Wi-Fi; otherwise briefly cut the power – if the new firmware doesn\'t start properly, the module returns to the previous version by itself.';
+  $('#otaDone').textContent = 'Back'; $('#otaDone').hidden = false;
+}
+$('#otaDone').onclick = () => { $('#progress').style.width = '0'; otaStep(0); };
+$('#rollback').onclick = async () => {
+  if (!st || !st.prev) return;
+  if (!confirm(`Switch back to the previous version ${st.prev}? The module restarts to do this.`)) return;
+  try {
+    const token = await confirmOnModule('rollback', `Switch back to ${st.prev}`);
+    await api('POST', '/api/rollback', null, token);
+    showCat('flash', document.querySelector('#tab-update .settings')); navBusy(true);
+    showRebooting(st.prev);
+  } catch (e) { if (!cancelled(e)) toast(`Switching back failed: ${e.message}`); }
+};
+
+// ---------- start ----------
+renderHistory(); renderLog();
+drawRing(); syncControls();
+loadSettings();
+poll();
+</script>
+</body>
+</html>
