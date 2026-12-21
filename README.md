@@ -67,7 +67,7 @@ to the module by hand.
 | --- | --- | --- |
 | GPIO 07 | TP15 | Clock (from the module) |
 | GPIO 06 | TP16 | Data (to the module) |
-| GPIO 04 | PIN-5 | SW1, the power button on the module |
+| GPIO 04 | PIN-9 | SW1, the power button on the module |
 | GPIO 05 | | external button SW2 to GND |
 | GPIO 03 | | WS2812B data (2 LEDs in a chain) |
 | 3V3 | TP18 | |
