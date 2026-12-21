@@ -12,6 +12,12 @@ CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
 # A new firmware that does not come up boots the previous one again
 CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
 
+# Wake up from deep sleep quickly, so a short button press is still running when the app starts:
+# skip the image check on wake-up (it still runs after power-on, reset and updates) and keep the
+# bootloader quiet
+CONFIG_BOOTLOADER_SKIP_VALIDATE_IN_DEEP_SLEEP=y
+CONFIG_BOOTLOADER_LOG_LEVEL_WARN=y
+
 # Smaller binary so two copies fit
 CONFIG_COMPILER_OPTIMIZATION_SIZE=y
 

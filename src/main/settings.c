@@ -29,16 +29,16 @@ void settings_defaults(settings_t *s)
 
 const char *settings_validate(const settings_t *s)
 {
-  if (s->hold_ms < 1000 || s->hold_ms > 8000) return "Haltezeit fuer Controller aus muss 1-8 s sein";
-  if (s->maint_ms < 5000 || s->maint_ms > 20000) return "Haltezeit fuer Wartungsmodus muss 5-20 s sein";
-  if (s->maint_ms < s->hold_ms + SETTINGS_HOLD_GAP_MS) return "Wartungsmodus muss mindestens 2 s laenger gehalten werden";
-  if (s->timeout_min < 1 || s->timeout_min > 60) return "Zeit bis zum Schlafen muss 1-60 min sein";
-  if (s->orient > ORIENT_V) return "Unbekannte Einbaulage";
-  if (s->bright > 100) return "Helligkeit muss 0-100 % sein";
+  if (s->hold_ms < 1000 || s->hold_ms > 8000) return "Hold time for controllers off must be 1-8 s";
+  if (s->maint_ms < 5000 || s->maint_ms > 20000) return "Hold time for maintenance mode must be 5-20 s";
+  if (s->maint_ms < s->hold_ms + SETTINGS_HOLD_GAP_MS) return "Maintenance mode must be held at least 2 s longer";
+  if (s->timeout_min < 1 || s->timeout_min > 60) return "Time until sleep must be 1-60 min";
+  if (s->orient > ORIENT_V) return "Unknown orientation";
+  if (s->bright > 100) return "Brightness must be 0-100 %";
   size_t sl = strnlen(s->ssid, sizeof(s->ssid));
-  if (sl == 0 || sl > 32) return "WLAN-Name muss 1-32 Zeichen haben";
+  if (sl == 0 || sl > 32) return "Wi-Fi name must be 1-32 characters";
   size_t pl = strnlen(s->pass, sizeof(s->pass));
-  if (pl < 8 || pl > 63) return "WLAN-Passwort muss 8-63 Zeichen haben";
+  if (pl < 8 || pl > 63) return "Wi-Fi password must be 8-63 characters";
   return NULL;
 }
 

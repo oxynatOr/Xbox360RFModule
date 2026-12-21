@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <inttypes.h>
 #include "esp_system.h"
 #include "driver/gpio.h"
 #include "freertos/FreeRTOS.h"
@@ -22,10 +23,11 @@
 
 #define TAG "MAIN"
 
-/* Go back to deep sleep if no button event arrives for this long after a GPIO wake-up */
-#define WAKE_IDLE_TIMEOUT_MS 10000
-/* How often the loops look at the buttons and update the LEDs */
+/* How often the maintenance loop looks at the buttons and updates the LEDs */
 #define LOOP_MS 40
+/* After a wake-up: poll interval, and how long the pin must stay high to count as released */
+#define POLL_MS 10
+#define RELEASE_MS 100
 
 static QueueHandle_t button_events;
 static bool woke_by_gpio;
@@ -66,9 +68,31 @@ static void leds_hold_feedback(uint32_t held_ms, int64_t now_us)
   }
 }
 
+/* The LED data line would float during deep sleep, and noise on it could latch a stray colour:
+ * take it from the SPI driver, drive it low (WS2812 idle/reset level) and hold it there.
+ * On the C3 a digital pad keeps its level in deep sleep only with gpio_deep_sleep_hold_en(). */
+static void led_line_hold_low(void)
+{
+  const gpio_config_t out = { .pin_bit_mask = PIN_BIT(extLED), .mode = GPIO_MODE_OUTPUT };
+  gpio_config(&out);
+  gpio_set_level(extLED, 0);
+  gpio_hold_en(extLED);
+  gpio_deep_sleep_hold_en();
+}
+
+/* After waking up: keep the line low while releasing the hold, then the LED driver takes over */
+static void led_line_release(void)
+{
+  const gpio_config_t out = { .pin_bit_mask = PIN_BIT(extLED), .mode = GPIO_MODE_OUTPUT };
+  gpio_config(&out);
+  gpio_set_level(extLED, 0);
+  gpio_hold_dis(extLED);
+}
+
 static void go_sleep(void)
 {
   leds_standby();
+  led_line_hold_low();
   enterDeepSleep();
 }
 
@@ -122,16 +146,22 @@ static void run_maintenance(const char *wake)
   button_event_t ev;
   while (!maint_should_sleep()) {
     int64_t now = esp_timer_get_time();
-    if (xQueueReceive(button_events, &ev, pdMS_TO_TICKS(LOOP_MS))) {
+    if (!button_events) {
+      vTaskDelay(pdMS_TO_TICKS(LOOP_MS));   /* no button task: the web page still works */
+    } else if (xQueueReceive(button_events, &ev, pdMS_TO_TICKS(LOOP_MS))) {
       press_t p = press_feed(&st, &ev, NULL);
       if (p != PRESS_NONE) maint_touch();
-      if (p == PRESS_SHORT) sendData(RF_SYNC);
+      if (p == PRESS_SHORT) { if (!maint_confirm_press()) sendData(RF_SYNC); }
       else if (p == PRESS_HOLD) sendData(RF_PAD_OFF);
       else if (p == PRESS_MAINT) { ESP_LOGI(TAG, "Leaving maintenance mode (button)"); break; }
       continue;
     }
     if (st.down) {
       leds_hold_feedback((uint32_t)((now - st.t_down_us) / 1000), now);
+    } else if (maint_confirm_pending()) {
+      /* White, blinking fast: the web page asks for a press to confirm */
+      bool on = (now / 150000) % 2;
+      set_leds(on ? 90 : 0, on ? 90 : 0, on ? 90 : 0);
     } else {
       /* Slow blue breathing: maintenance mode is on */
       unsigned phase = (unsigned)((now / 1000) % 2000);
@@ -177,55 +207,60 @@ static void setup_(void)
   }
   woke_by_gpio = (esp_sleep_get_wakeup_causes() & BIT(ESP_SLEEP_WAKEUP_GPIO)) != 0;
 
+  led_line_release();
   ESP_ERROR_CHECK(ws28xx_init(extLED, WS2812B, extLED_COUNT, &ws2812_buffer));
 }
 
-/* After a GPIO wake-up: one button press decides what happens */
+/* Which button woke the chip; falls back to the one that is still pressed */
+static gpio_num_t wakeup_pin(void)
+{
+  uint64_t mask = esp_sleep_get_gpio_wakeup_status();
+  for (uint32_t bit = 0; bit < 64; bit++) {
+    if (!(mask & (1ULL << bit))) continue;
+    gpio_num_t g = esp_sleep_wakeup_io_bit2num(bit);
+    if (g == btn_sw1_pin || g == extbtn_sw2) return g;
+  }
+  return gpio_get_level(extbtn_sw2) == 0 ? extbtn_sw2 : btn_sw1_pin;
+}
+
+/* After a GPIO wake-up: one button press decides what happens.
+ * The press began before this code runs (booting from deep sleep takes a few hundred ms), so a
+ * quick tap may already be over and the debounced DOWN event would never come. The woken pin is
+ * therefore polled directly, and the hold time counts from the wake-up. */
 static void handle_wakeup(void)
 {
   ESP_LOGI("WAKE-UP", "GPIO WakeUp");
   esp_ota_mark_app_valid_cancel_rollback();
-  if (!button_events) go_sleep();
 
-  press_state_t st = { 0 };
-  button_event_t ev;
-  int64_t idle_since = esp_timer_get_time();
-
-  while (true) {
-    int64_t now = esp_timer_get_time();
-    if (!xQueueReceive(button_events, &ev, pdMS_TO_TICKS(LOOP_MS))) {
-      if (st.down) {
-        leds_hold_feedback((uint32_t)((now - st.t_down_us) / 1000), now);
-      } else if (now - idle_since > (int64_t)WAKE_IDLE_TIMEOUT_MS * 1000) {
-        /* Button was released before the button task saw it, or nothing happened */
-        ESP_LOGI("WAKE-UP", "No button event, back to sleep");
-        go_sleep();
-      }
-      continue;
+  const gpio_num_t pin = wakeup_pin();
+  int64_t released_us = -1, high_since = -1;
+  while (released_us < 0) {
+    int64_t now = esp_timer_get_time();     /* counts from start-up, i.e. roughly from the press */
+    if (gpio_get_level(pin)) {
+      if (high_since < 0) high_since = now;
+      if (now - high_since >= (int64_t)RELEASE_MS * 1000) released_us = high_since;
+    } else {
+      high_since = -1;
+      leds_hold_feedback((uint32_t)(now / 1000), now);
     }
-
-    uint32_t held = 0;
-    switch (press_feed(&st, &ev, &held)) {
-      case PRESS_SHORT:
-        ESP_LOGI("-Event-", "send Sync");
-        sendData(RF_SYNC);
-        go_sleep();
-        break;
-      case PRESS_HOLD:
-        ESP_LOGI("-Event-", "turn off Pads");
-        sendData(RF_PAD_OFF);
-        go_sleep();
-        break;
-      case PRESS_MAINT: {
-        char wake[48];
-        snprintf(wake, sizeof(wake), "Taster %s \xc2\xb7 %u s gehalten", pin_name(st.pin), (unsigned)(held / 1000));
-        run_maintenance(wake);
-        break;
-      }
-      default:
-        break;
-    }
+    if (released_us < 0) vTaskDelay(pdMS_TO_TICKS(POLL_MS));
   }
+  /* The button task saw (part of) the same press; drop its events so they are not counted again */
+  if (button_events) xQueueReset(button_events);
+
+  uint32_t held = (uint32_t)(released_us / 1000);
+  if (held >= cfg.maint_ms) {
+    char wake[48];
+    snprintf(wake, sizeof(wake), "Button %s \xc2\xb7 held %u s", pin_name(pin), (unsigned)(held / 1000));
+    run_maintenance(wake);
+  } else if (held >= cfg.hold_ms) {
+    ESP_LOGI("-Event-", "turn off Pads (%" PRIu32 " ms)", held);
+    sendData(RF_PAD_OFF);
+  } else {
+    ESP_LOGI("-Event-", "send Sync (%" PRIu32 " ms)", held);
+    sendData(RF_SYNC);
+  }
+  go_sleep();
 }
 
 void app_main(void)
@@ -233,9 +268,9 @@ void app_main(void)
   setup_();
 
   switch (maint_boot_reason()) {
-    case MAINT_BOOT_REBOOT:   run_maintenance("Neustart \xc3\xbc" "ber die Webseite"); break;
-    case MAINT_BOOT_UPDATE:   run_maintenance("Neustart nach Firmware-Update"); break;
-    case MAINT_BOOT_ROLLBACK: run_maintenance("Wechsel auf die vorherige Firmware"); break;
+    case MAINT_BOOT_REBOOT:   run_maintenance("Restart from the web page"); break;
+    case MAINT_BOOT_UPDATE:   run_maintenance("Restart after firmware update"); break;
+    case MAINT_BOOT_ROLLBACK: run_maintenance("Switched to the previous firmware"); break;
     default: break;
   }
 

@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RF Module – Blades template</title>
+<!--
+  Blades-Vorlage für die Web-UI des RF-Moduls.
+  Aufbau nach dem Video "Original Blades Dashboard":
+    - Blades als Seiten: links die schon "umgeblätterten", rechts die kommenden, jeweils als
+      gebogene, hochkant beschriftete Lasche.
+    - Aktive Blade: Titelleiste oben, Kacheln links, Beschreibung/Vorschau rechts,
+      Tastenhinweise unten (A = Auswählen, B = Zurück, X/Y frei belegbar).
+    - Guide-Flyout von links (Taste G oder Y).
+  Alles in einer Datei, keine externen Abhängigkeiten. Inhalte kommen aus BLADES (unten im Script).
+  Die Bühne ist 1280×720 und wird aufs Fenster skaliert.
+  Tastatur: ←/→ Blade wechseln, ↑/↓ Kachel wählen, Enter = A, Esc/Backspace = B, G/Y = Guide.
+-->
+<style>
+  :root {
+    --tab: 34px;           /* Breite einer Lasche */
+    --curve: 30px;         /* Wölbung der Blade-Kante */
+    --ease: cubic-bezier(.22,.8,.24,1);
+    --font: "Segoe UI", "Selawik", system-ui, -apple-system, Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body {
+    font-family: var(--font); color: #fff;
+    background: radial-gradient(ellipse at 50% 40%, #ffffff 0%, #d9dcdf 60%, #b9bec2 100%);
+    display: grid; place-items: center;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ---------- Bühne (16:9, skaliert) ---------- */
+  .stage {
+    position: absolute; left: 50%; top: 50%;
+    width: 1280px; height: 720px; margin: -360px 0 0 -640px;
+    transform-origin: 50% 50%;
+    overflow: hidden; border-radius: 6px;
+    background: linear-gradient(180deg, #f6f7f8, #d6d9dc);
+    box-shadow: 0 20px 60px rgba(0,0,0,.25);
+  }
+
+  /* ---------- Blades ---------- */
+  .blade {
+    position: absolute; top: 0; bottom: 0; width: var(--bw, 1144px);
+    transition: left .55s var(--ease), filter .4s;
+    border-radius: var(--curve) var(--curve) var(--curve) var(--curve) / 50% 50% 50% 50%;
+    /* inaktiv: Silber */
+    background:
+      linear-gradient(90deg, rgba(255,255,255,.95) 0, rgba(255,255,255,0) 10px),
+      linear-gradient(90deg, #fbfbfc 0, #e3e6e8 24px, #f1f2f3 60px, #d8dcdf 100%);
+    box-shadow: -3px 0 10px rgba(0,0,0,.28), inset 1px 0 0 rgba(255,255,255,.9);
+    cursor: pointer;
+  }
+  .blade.active { cursor: default; background: var(--body); }
+  .blade:not(.active):hover { filter: brightness(1.04); }
+
+  /* Laschen-Beschriftung */
+  .blade .tab-label {
+    position: absolute; left: 12px; top: 96px;
+    writing-mode: vertical-rl; white-space: nowrap;
+    font-size: 21px; font-weight: 400; letter-spacing: .01em; text-transform: lowercase;
+    color: #8b9196; text-shadow: 0 1px 0 #fff;
+    transition: color .3s;
+    background: none; border: 0; padding: 0; font-family: inherit; cursor: inherit;
+  }
+  .blade .tab-label:focus-visible { outline: 2px solid var(--c1); outline-offset: 4px; border-radius: 4px; }
+  .blade.active .tab-label { color: var(--ink); text-shadow: 0 1px 0 rgba(255,255,255,.35); }
+
+  /* Farbkörper der aktiven Blade */
+  .blade {
+    --body:
+      radial-gradient(ellipse 60% 55% at 38% 46%, rgba(255,255,255,.38), rgba(255,255,255,0) 70%),
+      radial-gradient(circle at 70% 52%, transparent 0 120px, rgba(255,255,255,.06) 121px 124px, transparent 125px 170px, rgba(255,255,255,.05) 171px 174px, transparent 175px),
+      linear-gradient(90deg, rgba(255,255,255,.55) 0, rgba(255,255,255,0) 8px),
+      linear-gradient(180deg, var(--c2) 0%, var(--c1) 22%, var(--c1) 78%, var(--c2) 100%);
+  }
+
+  /* ---------- Inhalt der aktiven Blade ---------- */
+  .content {
+    position: absolute; inset: 0 80px 0 calc(var(--tab) + 18px);
+    opacity: 0; pointer-events: none; transition: opacity .25s;
+    display: grid; grid-template-rows: 78px 1fr 86px;
+  }
+  .blade.active .content { opacity: 1; pointer-events: auto; transition-delay: .2s; }
+
+  .head {
+    display: flex; align-items: flex-end; padding: 0 0 12px 34px;
+    background: linear-gradient(180deg, rgba(0,0,0,.18), rgba(0,0,0,.05));
+    border-bottom: 1px solid rgba(255,255,255,.35);
+    box-shadow: 0 1px 0 rgba(0,0,0,.12);
+  }
+  .head h1 { margin: 0; font-size: 26px; font-weight: 400; text-shadow: 0 1px 2px rgba(0,0,0,.35); }
+
+  .main { display: grid; grid-template-columns: 330px 1fr; gap: 26px; padding: 18px 60px 14px 34px; min-height: 0; }
+
+  .items { display: flex; flex-direction: column; gap: 8px; list-style: none; margin: 0; padding: 0; }
+  .item {
+    position: relative; display: flex; align-items: center; gap: 12px;
+    min-height: 52px; padding: 6px 14px 6px 10px; width: 100%;
+    border-radius: 7px; border: 1px solid rgba(255,255,255,.55);
+    background: linear-gradient(180deg, rgba(255,255,255,.30), rgba(255,255,255,.10) 50%, rgba(255,255,255,.04) 51%, rgba(255,255,255,.14));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 1px 3px rgba(0,0,0,.18);
+    color: #fff; font: 17px var(--font); text-align: left; text-shadow: 0 1px 2px rgba(0,0,0,.4);
+    cursor: pointer; transition: background .15s, color .15s, transform .15s;
+  }
+  .item.row { /* Listenzeile ohne Kasten, nur Trennlinie */
+    border: 0; border-radius: 0; background: none; box-shadow: none;
+    border-bottom: 1px solid rgba(255,255,255,.35);
+  }
+  .item .ico { width: 34px; height: 34px; flex: none; display: grid; place-items: center; }
+  .item .ico svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .item .lbl { flex: 1; line-height: 1.15; }
+  .item .lbl small { display: block; font-size: 13px; opacity: .85; }
+  .item .val { font-size: 15px; opacity: .95; }
+  .item[aria-disabled="true"] { opacity: .45; }
+  .item.sel {
+    color: #1d1f20; text-shadow: none;
+    background: linear-gradient(180deg, #ffffff, #f1f2f3 50%, #e2e4e6 51%, #f4f5f6);
+    border-color: #fff;
+    box-shadow: 0 0 0 2px rgba(255,255,255,.55), 0 0 18px rgba(255,255,255,.55), 0 2px 6px rgba(0,0,0,.25);
+  }
+  .item.sel .ico { color: var(--c2); }
+  .item:focus-visible { outline: none; }
+
+  /* Große, dunkle Kachel (wie das Banner im Video) */
+  .item.feature {
+    min-height: 74px; justify-content: center;
+    background: linear-gradient(180deg, #5d6266, #3a3e41 55%, #2f3235);
+    border-color: rgba(255,255,255,.6); font-size: 20px; letter-spacing: .04em;
+  }
+  .item.feature.sel { color: #fff; background: linear-gradient(180deg, #73797e, #4a4f53 55%, #3b3f42); }
+
+  .detail { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding-top: 4px; }
+  .preview {
+    height: 190px; border-radius: 8px; border: 1px solid rgba(255,255,255,.6);
+    background: linear-gradient(180deg, rgba(255,255,255,.35), rgba(255,255,255,.12));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 2px 8px rgba(0,0,0,.15);
+    display: grid; place-items: center; overflow: hidden;
+  }
+  .preview:empty { display: none; }
+  .detail h2 { margin: 0; font-size: 21px; font-weight: 400; text-shadow: 0 1px 2px rgba(0,0,0,.35); }
+  .detail p { margin: 0; font-size: 18px; line-height: 1.35; max-width: 480px; text-shadow: 0 1px 2px rgba(0,0,0,.35); }
+  .detail .rule { height: 1px; background: rgba(255,255,255,.4); box-shadow: 0 1px 0 rgba(0,0,0,.08); }
+
+  /* Ring-Vorschau */
+  .ring { width: 150px; height: 150px; filter: drop-shadow(0 4px 8px rgba(0,0,0,.35)); }
+  .ring .q { stroke: #1b1d1e; stroke-width: 2.5; }
+
+  /* Balken (Status) */
+  .meter { width: 82%; }
+  .meter .m { display: grid; grid-template-columns: 110px 1fr 70px; align-items: center; gap: 12px; margin: 10px 0; font-size: 15px; text-shadow: 0 1px 2px rgba(0,0,0,.35); }
+  .meter .bar { height: 12px; border-radius: 6px; background: rgba(0,0,0,.25); box-shadow: inset 0 1px 2px rgba(0,0,0,.3); overflow: hidden; }
+  .meter .bar i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(180deg, #fff, #d9dcdf); }
+
+  /* Logzeilen */
+  .logbox { width: 100%; height: 100%; padding: 14px 18px; overflow: hidden; background: rgba(12,14,16,.72);
+    font: 14px/1.6 Consolas, "Cascadia Mono", monospace; color: #eef1f3; text-shadow: none; }
+  .logbox .warn { color: #ffcf5a; }
+  .logbox div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .logbox b { font-weight: 400; opacity: .75; margin-right: 8px; }
+
+  /* Helle Blades (z. B. Gelb): dunkle Schrift statt Weiß, sonst zu wenig Kontrast */
+  .blade.dark .content { color: var(--fg, #2b2000); }
+  .blade.dark .head h1, .blade.dark .detail h2, .blade.dark .detail p, .blade.dark .item,
+  .blade.dark .foot, .blade.dark .meter .m { color: var(--fg, #2b2000); text-shadow: 0 1px 0 rgba(255,255,255,.45); }
+  .blade.dark .item { background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,.32) 50%, rgba(255,255,255,.24) 51%, rgba(255,255,255,.36)); }
+  .blade.dark .item.row { background: none; border-bottom-color: rgba(0,0,0,.18); }
+  .blade.dark .item.sel { color: #1d1f20; text-shadow: none; background: linear-gradient(180deg, #ffffff, #f1f2f3 50%, #e2e4e6 51%, #f4f5f6); }
+  .blade.dark .head { background: linear-gradient(180deg, rgba(0,0,0,.10), rgba(0,0,0,.02)); }
+
+  /* ---------- Fußzeile mit Tastenhinweisen ---------- */
+  .foot {
+    display: flex; justify-content: space-between; align-items: center; padding: 0 70px 6px 34px;
+    background: linear-gradient(180deg, rgba(0,0,0,.05), rgba(0,0,0,.18));
+    border-top: 1px solid rgba(255,255,255,.35);
+    font-size: 16px; text-shadow: 0 1px 2px rgba(0,0,0,.45);
+  }
+  .hints { display: grid; gap: 6px; }
+  .hints.right { justify-items: end; }
+  .hint { display: flex; align-items: center; gap: 8px; background: none; border: 0; color: inherit; font: inherit; padding: 0; cursor: pointer; text-shadow: inherit; }
+  .hint:disabled { cursor: default; }
+  .hint.empty { opacity: .55; }
+  .btn {
+    width: 22px; height: 22px; border-radius: 50%; flex: none;
+    display: grid; place-items: center; font: 700 12px var(--font); color: #fff; text-shadow: 0 1px 1px rgba(0,0,0,.5);
+    background: radial-gradient(circle at 50% 30%, rgba(255,255,255,.75), rgba(255,255,255,0) 55%), var(--b);
+    box-shadow: inset 0 -1px 2px rgba(0,0,0,.35), 0 1px 2px rgba(0,0,0,.4);
+  }
+  .btn.a { --b: #3aa832; } .btn.b { --b: #d8322c; } .btn.x { --b: #2d62c9; } .btn.y { --b: #e5b417; }
+  .hint.empty .btn { --b: #8e9396; }
+  .hint.right-label { flex-direction: row-reverse; }
+
+  /* ---------- Guide-Flyout ---------- */
+  .scrim { position: absolute; inset: 0; background: rgba(0,0,0,.35); opacity: 0; pointer-events: none; transition: opacity .3s; z-index: 50; }
+  .guide {
+    position: absolute; top: 0; bottom: 0; left: 0; width: 430px; z-index: 60;
+    transform: translateX(-102%); transition: transform .45s var(--ease);
+    border-radius: 0 var(--curve) var(--curve) 0 / 0 50% 50% 0;
+    background:
+      radial-gradient(ellipse 70% 50% at 40% 45%, rgba(255,255,255,.35), rgba(255,255,255,0) 70%),
+      linear-gradient(180deg, #e9a400 0%, #f6c21a 25%, #f6c21a 75%, #d99300 100%);
+    box-shadow: 6px 0 20px rgba(0,0,0,.4);
+    display: grid; grid-template-rows: 58px 1fr 86px; padding-right: var(--tab);
+    color: #2a2200;
+  }
+  .guide-open .guide { transform: none; }
+  .guide-open .scrim { opacity: 1; pointer-events: auto; }
+  .guide .gtab { position: absolute; right: 8px; top: 90px; writing-mode: vertical-rl; font-size: 19px; color: #6b4d00; }
+  .guide .ghead { display: flex; justify-content: flex-end; align-items: center; padding: 0 20px; font-size: 18px; background: linear-gradient(180deg, rgba(0,0,0,.12), rgba(0,0,0,0)); border-bottom: 1px solid rgba(255,255,255,.45); }
+  .guide .gbody { padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; }
+  .card {
+    display: grid; grid-template-columns: 56px 1fr auto; gap: 4px 12px; align-items: center;
+    padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.7);
+    background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,.2));
+  }
+  .card .pic { grid-row: span 2; width: 56px; height: 56px; border-radius: 6px; background: #2a2d2f; display: grid; place-items: center; }
+  .card .pic svg { width: 34px; height: 34px; fill: none; stroke: #7fdc3a; stroke-width: 2; }
+  .card b { font-weight: 600; } .card span { text-align: right; }
+  .guide .glist { list-style: none; margin: 0; padding: 0; }
+  .guide .glist button {
+    width: 100%; text-align: left; padding: 9px 10px; font: 17px var(--font); color: inherit;
+    background: none; border: 0; border-bottom: 1px solid rgba(0,0,0,.12); cursor: pointer; border-radius: 4px;
+  }
+  .guide .glist button.sel, .guide .glist button:hover { background: rgba(255,255,255,.65); }
+  .guide .gstatus { text-align: center; padding: 6px 0; font-size: 16px; }
+  .guide .gfoot { display: flex; justify-content: space-between; align-items: center; padding: 0 20px; font-size: 15px; background: linear-gradient(180deg, rgba(0,0,0,0), rgba(0,0,0,.12)); border-top: 1px solid rgba(255,255,255,.45); }
+
+  /* Toast für Platzhalter-Aktionen */
+  .toast {
+    position: absolute; left: 50%; bottom: 104px; z-index: 80; transform: translate(-50%, 20px);
+    padding: 10px 18px; border-radius: 20px; background: rgba(20,22,24,.85); color: #fff; font-size: 15px;
+    opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none;
+  }
+  .toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .blade, .guide, .content { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <!-- Blades werden aus BLADES erzeugt -->
+  <div class="scrim" id="scrim"></div>
+  <aside class="guide" id="guide" aria-label="Guide" aria-hidden="true">
+    <span class="gtab">rf module</span>
+    <div class="ghead"><span id="clock">–</span></div>
+    <div class="gbody">
+      <div class="card">
+        <div class="pic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" stroke-dasharray="11.5 1.1"/><circle cx="12" cy="12" r="3"/></svg></div>
+        <b>RF Module</b><span>v0.2.0</span>
+        <span style="text-align:left">Status</span><span>Online</span>
+      </div>
+      <div class="gstatus">Connected to “XboxRF-Setup”</div>
+      <ul class="glist" id="glist">
+        <li><button data-act="Sync controllers">Sync controllers</button></li>
+        <li><button data-act="Controllers off">Turn controllers off</button></li>
+        <li><button data-act="Ring light off">Ring light off</button></li>
+        <li><button data-act="Stay awake 5 min longer">Stay awake 5 min longer</button></li>
+        <li><button data-act="Go to sleep now">Go to sleep now</button></li>
+      </ul>
+    </div>
+    <div class="gfoot">
+      <span class="hint"><span class="btn y">Y</span>Dashboard</span>
+      <span class="hint"><span class="btn b">B</span>Back</span>
+    </div>
+  </aside>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>
+
+<script>
+/* ======================================================================
+   Inhalte: eine Blade je Eintrag. Alles hier sind Platzhalter.
+   c1/c2 = Grundfarbe/Randfarbe, ink = Farbe der eigenen Lasche.
+   dark: true = helle Grundfarbe, dunkle Schrift (fg)
+   item.kind: "tile" (Standard), "row" (Listenzeile), "feature" (dunkle Kachel)
+   preview: "ring" | "meters" | "log" | leer
+   ====================================================================== */
+const ICON = {
+  sync:  '<path d="M4 12a8 8 0 0 1 14-5.3L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15"/><path d="M4 20v-5h5"/>',
+  power: '<path d="M12 3v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/>',
+  ring:  '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
+  blink: '<circle cx="12" cy="12" r="8" stroke-dasharray="3 3"/><path d="M12 9v3l2 2"/>',
+  off:   '<circle cx="12" cy="12" r="8"/><path d="M6 18 18 6"/>',
+  wifi:  '<path d="M3 9a13 13 0 0 1 18 0"/><path d="M6.5 12.5a8 8 0 0 1 11 0"/><path d="M10 16a3 3 0 0 1 4 0"/><circle cx="12" cy="19" r=".8"/>',
+  clock: '<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>',
+  chip:  '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/>',
+  list:  '<path d="M5 4h14v16H5z"/><path d="M8 9h8M8 13h8M8 17h5"/>',
+  up:    '<path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M5 20h14"/>',
+  back:  '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+  gear:  '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
+  moon:  '<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/>',
+  reset: '<path d="M4 4v6h6"/><path d="M5 15a8 8 0 1 0 2-9L4 10"/>',
+};
+
+const BLADES = [
+  { id: "update", label: "update", title: "Firmware Update", c1: "#ee8a1f", c2: "#c35a07", ink: "#7a3300",
+    items: [
+      { label: "UPDATE", kind: "feature", desc: ["Firmware update", "Load a new firmware file onto the module over Wi-Fi. The module checks the file before it restarts."] },
+      { icon: "up", label: "Choose firmware file", desc: ["Choose file", ".bin, at most 960 KB. Drop the file here or select it."] },
+      { icon: "chip", label: "Installed version", value: "0.2.0", desc: ["Installed version", "Firmware 0.2.0 · ESP-IDF 6.1 · active partition ota_0."] },
+      { icon: "back", label: "Switch to previous version", value: "0.1.4", desc: ["Previous version", "Version 0.1.4 is still on ota_1. Switch back if the new version misbehaves."] },
+    ] },
+  { id: "control", label: "control", title: "Control", c1: "#5aac1e", c2: "#2f7a0c", ink: "#1d4a06", preview: "ring",
+    items: [
+      { icon: "sync", label: "Sync controllers", desc: ["Sync controllers", "Starts pairing, like pressing the sync button on the console."] },
+      { icon: "power", label: "Turn controllers off", desc: ["Controllers off", "Turns every connected controller off at once."] },
+      { icon: "ring", label: "Ring light", value: "Green", desc: ["Ring light", "The four segments around the power button. Choose a colour for all segments or for one."] },
+      { icon: "blink", label: "Blink red", value: "Segment 1", desc: ["Blink red", "Lets one segment or all of them blink red."] },
+      { icon: "off", label: "Ring light off", kind: "row", desc: ["Ring light off", "Turns all four segments off."] },
+    ] },
+  { id: "status", label: "status", title: "Status", c1: "#2f86d6", c2: "#155da6", ink: "#0a3360", preview: "meters",
+    items: [
+      { icon: "wifi", label: "Connection", value: "Online", desc: ["Connection", "Connected to “XboxRF-Setup” · 192.168.4.1 · 1 device."] },
+      { icon: "clock", label: "Uptime", value: "0:51", desc: ["Uptime", "Time since the module last started."] },
+      { icon: "chip", label: "Memory", value: "214 KB", desc: ["Memory", "214 of 313 KB free on the ESP32-C3."] },
+      { icon: "moon", label: "Deep sleep in", value: "4:51", desc: ["Deep sleep", "Maintenance mode ends and the module goes to sleep when the timer runs out."] },
+    ] },
+  { id: "log", label: "log", title: "Log", c1: "#f0c22a", c2: "#c8930c", ink: "#5a3f00", fg: "#2b2000", dark: true, preview: "log",
+    items: [
+      { icon: "list", label: "All entries", value: "42", desc: ["All entries", "Everything the module reported since it started."] },
+      { icon: "list", label: "Commands", value: "12", desc: ["Commands", "Commands sent to the RF module and their replies."] },
+      { icon: "list", label: "Warnings", value: "1", desc: ["Warnings", "Timeouts and checks that failed."] },
+      { icon: "off", label: "Clear log", kind: "row", desc: ["Clear log", "Removes all entries from this view."] },
+    ] },
+  { id: "system", label: "system", title: "System Settings", c1: "#8f999f", c2: "#5e686e", ink: "#2b3135",
+    items: [
+      { icon: "wifi", label: "Wi-Fi network", value: "XboxRF-Setup", desc: ["Wi-Fi network", "Name and password of the module's own access point."] },
+      { icon: "moon", label: "Sleep timer", value: "5 min", desc: ["Sleep timer", "How long maintenance mode stays on without input."] },
+      { icon: "gear", label: "Button timings", value: "5.0 s", desc: ["Button timings", "How long the power button is held for each function."] },
+      { icon: "power", label: "Restart module", kind: "row", desc: ["Restart", "Restarts the module. Settings are kept."] },
+      { icon: "reset", label: "Factory reset", kind: "row", desc: ["Factory reset", "Deletes all settings and starts again with the defaults."] },
+    ] },
+];
+
+/* ====================================================================== */
+const stage = document.getElementById("stage");
+const STAGE_W = 1280, TAB = 34;
+const BW = STAGE_W - (BLADES.length - 1) * TAB;     // Breite einer Blade
+let active = 1;                                      // Start: "control"
+let guideOpen = false;
+const selected = BLADES.map(() => 0);
+const els = [];
+
+function svg(name) { return `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[name] || ""}</svg>`; }
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+function previewHTML(kind) {
+  if (kind === "ring") {
+    // vier Segmente um den Einschaltknopf
+    return `<svg class="ring" viewBox="0 0 100 100" aria-label="Ring light preview">
+      <circle cx="50" cy="50" r="48" fill="#1b1d1e"/>
+      <path class="q" fill="#6cd12b" d="M50 7 A43 43 0 0 0 7 50 L23 50 A27 27 0 0 1 50 23 Z"/>
+      <path class="q" fill="#6cd12b" d="M50 7 A43 43 0 0 1 93 50 L77 50 A27 27 0 0 0 50 23 Z"/>
+      <path class="q" fill="#6cd12b" d="M93 50 A43 43 0 0 1 50 93 L50 77 A27 27 0 0 0 77 50 Z"/>
+      <path class="q" fill="#6cd12b" d="M50 93 A43 43 0 0 1 7 50 L23 50 A27 27 0 0 0 50 77 Z"/>
+      <circle cx="50" cy="50" r="22" fill="#2b2e30"/>
+      <circle cx="50" cy="50" r="8" fill="none" stroke="#6cd12b" stroke-width="2.4"/></svg>`;
+  }
+  if (kind === "meters") {
+    const m = (l, p, v) => `<div class="m"><span>${l}</span><span class="bar"><i style="width:${p}%"></i></span><span>${v}</span></div>`;
+    return `<div class="meter">${m("Memory", 68, "214 KB")}${m("Signal", 82, "-48 dBm")}${m("Sleep", 97, "4:51")}</div>`;
+  }
+  if (kind === "log") {
+    const l = [["0:02", "Maintenance mode started (button held 10 s)"], ["0:05", "Wi-Fi AP “XboxRF-Setup” up"],
+               ["0:12", "Client connected 192.168.4.2"], ["0:31", "→ SYNC  ← OK"], ["0:44", "→ LED all green  ← OK"],
+               ["0:49", "! no clock from RF module, retry 1/3"], ["0:50", "→ LED all green  ← OK"]];
+    return `<div class="logbox">${l.map(([t, s]) => `<div${s.startsWith("!") ? ' class="warn"' : ""}><b>${t}</b>${esc(s)}</div>`).join("")}</div>`;
+  }
+  return "";
+}
+
+function build() {
+  BLADES.forEach((b, i) => {
+    const el = document.createElement("section");
+    el.className = "blade" + (b.dark ? " dark" : "");
+    el.style.cssText = `--c1:${b.c1};--c2:${b.c2};--ink:${b.ink};--fg:${b.fg || "#fff"};--bw:${BW + 80}px;z-index:${i + 1}`;  // +80: reicht unter die nächste Blade
+    el.setAttribute("aria-label", b.title);
+    el.innerHTML = `
+      <button class="tab-label" type="button">${esc(b.label)}</button>
+      <div class="content">
+        <header class="head"><h1>${esc(b.title)}</h1></header>
+        <div class="main">
+          <ul class="items" role="listbox" aria-label="${esc(b.title)}">
+            ${b.items.map((it, k) => `<li><button class="item ${it.kind || "tile"}" role="option" data-k="${k}" tabindex="-1"
+                ${it.disabled ? 'aria-disabled="true"' : ""}>
+                ${it.kind === "feature" ? "" : `<span class="ico">${svg(it.icon)}</span>`}
+                <span class="lbl">${esc(it.label)}</span>${it.value ? `<span class="val">${esc(it.value)}</span>` : ""}
+              </button></li>`).join("")}
+          </ul>
+          <div class="detail">
+            <div class="preview">${previewHTML(b.preview)}</div>
+            <h2></h2><p></p>
+          </div>
+        </div>
+        <footer class="foot">
+          <div class="hints">
+            <button class="hint" data-key="y" type="button"><span class="btn y">Y</span>Guide</button>
+            <span class="hint empty"><span class="btn x">X</span></span>
+          </div>
+          <div class="hints right">
+            <button class="hint right-label" data-key="b" type="button"><span class="btn b">B</span>Back</button>
+            <button class="hint right-label" data-key="a" type="button"><span class="btn a">A</span>Select</button>
+          </div>
+        </footer>
+      </div>`;
+    el.addEventListener("click", e => {
+      if (i !== active) { setActive(i); return; }
+      const item = e.target.closest(".item");
+      if (item) { select(+item.dataset.k); press("a"); }
+      const hint = e.target.closest(".hint[data-key]");
+      if (hint) press(hint.dataset.key);
+    });
+    el.addEventListener("mouseover", e => {
+      const item = e.target.closest(".item");
+      if (item && i === active) select(+item.dataset.k, false);
+    });
+    stage.insertBefore(el, document.getElementById("scrim"));
+    els.push(el);
+  });
+}
+
+function layout() {
+  els.forEach((el, i) => {
+    // links gestapelt bis zur aktiven Blade, danach rechts
+    el.style.left = (i * TAB + (i > active ? BW - TAB : 0)) + "px";
+    el.classList.toggle("active", i === active);
+    el.querySelector(".content").inert = i !== active;
+  });
+  select(selected[active], false);
+}
+
+function setActive(i) {
+  if (i < 0 || i >= BLADES.length || i === active) return;
+  active = i; layout();
+}
+
+function select(k, focus = true) {
+  const b = BLADES[active], el = els[active];
+  const n = b.items.length;
+  k = Math.max(0, Math.min(n - 1, k));
+  selected[active] = k;
+  el.querySelectorAll(".item").forEach((it, j) => {
+    it.classList.toggle("sel", j === k);
+    it.setAttribute("aria-selected", j === k);
+    it.tabIndex = j === k ? 0 : -1;
+  });
+  const [h, p] = b.items[k].desc || [b.items[k].label, ""];
+  el.querySelector(".detail h2").textContent = h;
+  el.querySelector(".detail p").textContent = p;
+  if (focus && !guideOpen) el.querySelectorAll(".item")[k].focus({ preventScroll: true });
+}
+
+let toastT;
+function toast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.classList.add("on");
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 1600);
+}
+
+function press(key) {
+  if (key === "y") return toggleGuide();
+  if (guideOpen) {
+    if (key === "b") return toggleGuide(false);
+    if (key === "a") { const s = document.querySelector("#glist .sel"); if (s) toast(s.dataset.act); }
+    return;
+  }
+  if (key === "a") toast(`${BLADES[active].items[selected[active]].label} (placeholder)`);
+  if (key === "b") setActive(1);   // Zurück = Start-Blade
+}
+
+function toggleGuide(force) {
+  guideOpen = force ?? !guideOpen;
+  stage.classList.toggle("guide-open", guideOpen);
+  document.getElementById("guide").setAttribute("aria-hidden", !guideOpen);
+  if (guideOpen) gSel(0); else select(selected[active]);
+}
+let gIdx = 0;
+function gSel(k) {
+  const bs = [...document.querySelectorAll("#glist button")];
+  gIdx = (k + bs.length) % bs.length;
+  bs.forEach((b, j) => b.classList.toggle("sel", j === gIdx));
+  bs[gIdx].focus({ preventScroll: true });
+}
+document.getElementById("glist").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (b) toast(b.dataset.act);
+});
+document.getElementById("scrim").addEventListener("click", () => toggleGuide(false));
+
+document.addEventListener("keydown", e => {
+  const k = e.key;
+  if (guideOpen) {
+    if (k === "ArrowDown") gSel(gIdx + 1);
+    else if (k === "ArrowUp") gSel(gIdx - 1);
+    else if (k === "Enter" || k === " ") press("a");
+    else if (k === "Escape" || k === "Backspace" || k === "g" || k === "y") toggleGuide(false);
+    else return;
+    e.preventDefault(); return;
+  }
+  if (k === "ArrowRight") setActive(active + 1);
+  else if (k === "ArrowLeft") setActive(active - 1);
+  else if (k === "ArrowDown") select(selected[active] + 1);
+  else if (k === "ArrowUp") select(selected[active] - 1);
+  else if (k === "Enter" || k === " ") press("a");
+  else if (k === "Escape" || k === "Backspace") press("b");
+  else if (k === "g" || k === "y") press("y");
+  else return;
+  e.preventDefault();
+});
+
+function fit() {
+  const s = Math.min(innerWidth / 1280, innerHeight / 720);
+  stage.style.transform = `scale(${s})`;
+}
+function tick() {
+  document.getElementById("clock").textContent =
+    new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+
+build(); layout(); fit(); tick();
+setInterval(tick, 10000);
+addEventListener("resize", fit);
+</script>
+</body>
+</html>

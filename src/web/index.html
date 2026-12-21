@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RF-Modul · Wartung</title>
+<title>RF Module · Maintenance</title>
 <style>
   :root {
     --bg: #101312; --card: #191d1b; --line: #2a302d; --text: #e7ece9; --muted: #8d9792;
@@ -257,6 +257,20 @@
   .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%) translateY(80px); background: #232825;
            border: 1px solid var(--line); border-radius: 10px; padding: 10px 16px; transition: transform .25s; z-index: 10; }
   .toast.show { transform: translateX(-50%) translateY(0); }
+  /* Confirmation at the module: dialog while the module waits for its button */
+  .confirm-dlg { border: 0; border-radius: 14px; padding: 26px 28px 22px; max-width: 380px; text-align: center;
+                 background: #fff; color: #1d2320; box-shadow: 0 20px 60px rgba(0,0,0,.45); }
+  .confirm-dlg::backdrop { background: rgba(10,14,12,.55); backdrop-filter: blur(2px); }
+  .confirm-dlg h2 { font-size: 18px; margin: 14px 0 8px; font-weight: 600; }
+  .confirm-dlg p { font-size: 14px; margin: 0 0 8px; line-height: 1.45; }
+  .confirm-dlg .cf-sub { color: #5d6762; font-size: 13px; margin-bottom: 16px; }
+  .cf-btn { width: 64px; height: 64px; margin: 0 auto; border-radius: 50%; background: #e9ecea; border: 3px solid #c9cfcc;
+            display: grid; place-items: center; animation: cfpulse 1s ease-in-out infinite; }
+  .cf-btn span { width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px #b9c0bc, 0 0 14px 4px rgba(255,255,255,.9); }
+  @keyframes cfpulse { 50% { border-color: #6cc62b; box-shadow: 0 0 22px 6px rgba(108,198,43,.45); } }
+  .mock.defpass { display: flex; gap: 10px; justify-content: center; align-items: center; }
+  .mock.defpass[hidden] { display: none; }
+  .linkbtn { background: none; border: 0; color: inherit; text-decoration: underline; font: inherit; cursor: pointer; padding: 0; }
   /* --- Steuerung --- */
   .actions { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
   .action { display: flex; align-items: center; gap: 14px; text-align: left; padding: 14px 16px; min-height: 76px; position: relative; }
@@ -714,9 +728,9 @@
   .blade-self span { z-index: 1; }
   .blade-edge.right { margin-left: -23px; }
   .blade-self { margin-right: -9px; }
-  body[data-tab="control"]  .blade-self span::after { content: "Steuerung"; }
+  body[data-tab="control"]  .blade-self span::after { content: "Control"; }
   body[data-tab="status"]   .blade-self span::after { content: "Status"; }
-  body[data-tab="settings"] .blade-self span::after { content: "Einstellungen"; }
+  body[data-tab="settings"] .blade-self span::after { content: "Settings"; }
   body[data-tab="update"]   .blade-self span::after { content: "Update"; }
   @media (min-width: 900px) {
     .blade { border-top-left-radius: 0; border-bottom-left-radius: 0;
@@ -859,42 +873,184 @@
 
   /* Blade-Block auch seitlich bis an den Fensterrand */
   @media (min-width: 900px) { main { padding-left: 0; padding-right: 0; } .bladeset { box-shadow: none; } }
+  /* ================= Blades nach Vorlage (doc/blades-template.html) =================
+     Wie im Blades-Video: silberne, gewölbte Laschen mit grauer Beschriftung in Kleinbuchstaben,
+     die aktive Blade mit senkrechtem Farbverlauf und Leuchtfleck, dunkleres Titelband,
+     Inhalte als Glas-Kacheln mit weißer Schrift; die gewählte Kachel ist weiß.
+     Diese Schicht steht zuletzt und übersteuert die älteren Blade-Regeln darüber. */
+  body { --c1: #5aac1e; --c2: #2f7a0c; --ink: #1d4a06; }
+  body[data-tab="status"]   { --c1: #2f86d6; --c2: #155da6; --ink: #0a3360; }
+  body[data-tab="settings"] { --c1: #7d878d; --c2: #4f585e; --ink: #22282c; }
+  body[data-tab="update"]   { --c1: #e8801a; --c2: #b95406; --ink: #6a2c00; }
+  body { --bb: var(--c1); --bc: var(--c1); --bc2: var(--c2);
+         --blade-body:
+           radial-gradient(ellipse 60% 55% at 38% 46%, rgba(255,255,255,.34), rgba(255,255,255,0) 70%),
+           radial-gradient(circle at 72% 55%, transparent 0 150px, rgba(255,255,255,.06) 151px 154px, transparent 155px 210px, rgba(255,255,255,.05) 211px 214px, transparent 215px),
+           linear-gradient(180deg, var(--c2) 0%, var(--c1) 22%, var(--c1) 78%, var(--c2) 100%); }
+
+  .blade, .blade.from-left, .blade.from-right { background: var(--blade-body); background-attachment: local; clip-path: none; }
+  .blade-head h1 { font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; font-weight: 400; font-size: 28px;
+                   letter-spacing: 0; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.35); }
+  .blade-head { margin: 0 -16px 16px; padding: 18px 16px 10px; border-radius: 0;
+                background: linear-gradient(180deg, rgba(0,0,0,.18), rgba(0,0,0,.05));
+                border-bottom: 1px solid rgba(255,255,255,.35); box-shadow: 0 1px 0 rgba(0,0,0,.12); }
+
+  @media (min-width: 900px) {
+    .bladeset { padding-left: 0; border-radius: 0; overflow: hidden; box-shadow: none;
+                background: linear-gradient(180deg, #f6f7f8, #d6d9dc); }
+    .blade, .blade.from-left, .blade.from-right { border-radius: 0; box-shadow: none; padding: 0 64px 0 22px; }
+    .blade-head { margin: 0 -64px 22px -22px; padding: 30px 64px 12px 34px; }
+
+    /* Laschen: links gewölbt, jede liegt mit 30 px über der vorigen */
+    .blade-edge, .blade-edge.left, .blade-edge.right, .blade-self {
+      display: block; position: relative; flex: none; width: 64px; padding: 0; margin: 0 -30px 0 0; border: 0;
+      border-radius: 30px 0 0 30px / 50% 0 0 50%; transform: none; filter: none;
+      background:
+        linear-gradient(90deg, rgba(255,255,255,.95) 0, rgba(255,255,255,0) 10px),
+        linear-gradient(90deg, #fbfbfc 0, #e3e6e8 24px, #f1f2f3 46px, #d8dcdf 64px);
+      box-shadow: -3px 0 10px rgba(0,0,0,.28), inset 1px 0 0 rgba(255,255,255,.9);
+    }
+    .blade-edge.right { margin: 0 0 0 -30px; }
+    /* Form kommt aus shapeEdges() (--shape): Bogen plus ausgestellte Lasche um die Beschriftung.
+       Die Fläche liegt in ::before (14 px nach links verlängert), der Schatten folgt der Form per drop-shadow. */
+    .blade-edge, .blade-edge.left, .blade-edge.right, .blade-self {
+      background: none; box-shadow: none; border-radius: 0;
+      filter: drop-shadow(-3px 0 5px rgba(0,0,0,.26)) drop-shadow(-1px 0 0 rgba(0,0,0,.10)); }
+    .blade-edge::after { content: ""; display: block; position: absolute; inset: 0 0 0 -18px; clip-path: var(--tab, inset(50%));
+      background: linear-gradient(90deg, #e9ebed 0, #d4d7da 10px, #c6c9cd 30px, #cfd2d5 52px); }
+    .blade-self::after { display: none; }
+    .bladeset { padding-left: 18px; }
+    .blade-edge::before, .blade-self::before {
+      content: ""; display: block; position: absolute; inset: 0 0 0 -18px; clip-path: var(--shape, inset(0 0 0 14px round 30px 0 0 30px / 50% 0 0 50%));
+      background:
+        linear-gradient(90deg, #f2f3f4 0, #ffffff 9px, #f4f5f6 16px, #e3e6e8 34px, #f1f2f3 58px, #d8dcdf 78px); }
+    .blade-edge:hover, .blade-edge.left:hover, .blade-edge.right:hover { transform: none; background: none;
+      filter: drop-shadow(-3px 0 6px rgba(0,0,0,.3)) drop-shadow(-1px 0 0 rgba(0,0,0,.12)) brightness(1.04); }
+    .blade-edge span, .blade-self span { z-index: 1; }
+    .blade-edge span, .blade-edge.left span, .blade-edge.right span, .blade-self span {
+      position: absolute; left: 13px; top: 104px; width: auto; margin: 0; padding: 0; transform: none;
+      writing-mode: vertical-rl; white-space: nowrap; text-transform: lowercase;
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; font-size: 22px; font-weight: 400; letter-spacing: .01em;
+      color: #858b90; text-shadow: 0 1px 0 #fff;
+    }
+    .blade-edge:focus-visible span { color: #3a3f43; text-decoration: underline; text-decoration-color: var(--c1); text-underline-offset: 5px; }
+    /* eigene Lasche der aktiven Blade: in ihrer Farbe, schließt rechts bündig an die Blade an */
+    .blade-self { margin-right: 0; z-index: 21; }
+    .blade-self::before { background: linear-gradient(90deg, rgba(255,255,255,.5) 0, rgba(255,255,255,0) 22px),
+                  linear-gradient(180deg, var(--c2) 0%, var(--c1) 22%, var(--c1) 78%, var(--c2) 100%); }
+    .blade-self span { color: rgba(255,255,255,.92); text-shadow: 0 1px 2px rgba(0,0,0,.35); }
+    header .tabs { visibility: hidden; }
+  }
+
+  /* Inhalt: helle Schrift direkt auf der Blade, Flächen als Glas */
+  .blade { --text: #fff; --muted: rgba(255,255,255,.86); --line: rgba(255,255,255,.32); color: #fff; }
+  .blade .page-title, .blade .page-desc, .blade .group-label, .blade .legend, .blade .set-text, .blade .empty,
+  .blade figcaption, .blade .up-head, .blade .reboot, .blade .log-bar .check, .blade .check { text-shadow: 0 1px 2px rgba(0,0,0,.35); }
+  .blade .page-title { font-weight: 400; font-size: 24px; color: #fff; }
+  .blade .page-desc { color: rgba(255,255,255,.92); font-size: 15px; }
+  .blade .group-label { color: #fff; opacity: .92; }
+  .blade section, .blade .group {
+    color: #fff; border-radius: 8px; border: 1px solid rgba(255,255,255,.55);
+    background: linear-gradient(180deg, rgba(255,255,255,.26), rgba(255,255,255,.10) 50%, rgba(255,255,255,.06) 51%, rgba(255,255,255,.14));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 1px 3px rgba(0,0,0,.18);
+  }
+  .blade .group .set-row, .blade .set-row { border-top-color: rgba(255,255,255,.3); }
+  .blade .group.danger-zone { border-color: rgba(255,170,172,.85); }
+
+  /* linke Spalte: Kacheln wie im Dashboard */
+  .blade .set-nav { gap: 8px; }
+  @media (min-width: 761px) { .blade .settings { grid-template-columns: 260px minmax(0, 700px); } }
+  .blade .set-nav button {
+    min-height: 52px; padding: 8px 14px 8px 12px; gap: 12px; font-size: 17px; font-weight: 400;
+    color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.4); border: 1px solid rgba(255,255,255,.55); border-radius: 7px;
+    background: linear-gradient(180deg, rgba(255,255,255,.30), rgba(255,255,255,.10) 50%, rgba(255,255,255,.04) 51%, rgba(255,255,255,.14));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 1px 3px rgba(0,0,0,.18);
+  }
+  .blade .set-nav button svg { width: 24px; height: 24px; }
+  .blade .set-nav button:hover { background: linear-gradient(180deg, rgba(255,255,255,.42), rgba(255,255,255,.18) 50%, rgba(255,255,255,.12) 51%, rgba(255,255,255,.22)); color: #fff; }
+  .blade .set-nav button.on, .blade .set-nav button.on:hover {
+    color: #1d1f20; text-shadow: none; border-color: #fff;
+    background: linear-gradient(180deg, #ffffff, #f1f2f3 50%, #e2e4e6 51%, #f4f5f6);
+    box-shadow: 0 0 0 2px rgba(255,255,255,.5), 0 0 18px rgba(255,255,255,.5), 0 2px 6px rgba(0,0,0,.25);
+  }
+  .blade .set-nav button.on svg { color: var(--c2); }
+
+  /* Knöpfe: Glas, gewählt/primär weiß */
+  .blade button { color: #fff; text-shadow: 0 1px 1px rgba(0,0,0,.35); border-color: rgba(255,255,255,.55);
+    background: linear-gradient(180deg, rgba(255,255,255,.32), rgba(255,255,255,.12) 50%, rgba(255,255,255,.06) 51%, rgba(255,255,255,.16));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 1px 2px rgba(0,0,0,.15); }
+  .blade button:hover { border-color: #fff; background: linear-gradient(180deg, rgba(255,255,255,.45), rgba(255,255,255,.2) 50%, rgba(255,255,255,.14) 51%, rgba(255,255,255,.24)); }
+  .blade button.primary, .blade .swatches button[aria-checked="true"], .blade .segmented button.on, .blade .log-bar .segmented button.on {
+    color: #1d1f20; text-shadow: none; border-color: #fff; font-weight: 600;
+    background: linear-gradient(180deg, #ffffff, #f1f2f3 50%, #e2e4e6 51%, #f4f5f6);
+    box-shadow: 0 0 0 2px rgba(255,255,255,.45), 0 0 14px rgba(255,255,255,.45); }
+  .blade button.primary:hover { filter: none; background: #fff; }
+  .blade button.primary.act.done .state::after { color: var(--c2); }
+  .blade button.danger { color: #fff; border-color: #ffb0b2; background: linear-gradient(180deg, #ee5a5f, #c4262c 50%, #b41f25 51%, #cc3338); }
+  .blade button.danger:hover { background: linear-gradient(180deg, #f6686d, #d02d33 50%, #c0242a 51%, #d63b40); }
+  .blade .segmented, .blade .log-bar .segmented { background: rgba(0,0,0,.14); border-color: rgba(255,255,255,.5); }
+  .blade .segmented button { background: transparent; box-shadow: none; border-color: transparent; }
+  .blade .rf-note { --text: #1c221c; --muted: #5a645b; color: var(--text); }
+  .blade .rf-note button { color: #1c221c; text-shadow: none; background: var(--gloss-light); border-color: rgba(0,0,0,.16); }
+
+  /* Felder bleiben weiß mit dunkler Schrift */
+  .blade input[type=text], .blade input[type=password], .blade input[type=number], .blade select { color: #1c221c; background: #fff; border-color: rgba(255,255,255,.9); }
+  .blade input[type=range], .blade .check input { accent-color: #fff; }
+
+  /* Details auf farbigem Grund lesbar halten */
+  .blade .ok { color: #d8ffb8; } .blade .warn { color: #ffe58a; } .blade .err, .blade .history .err-msg { color: #ffd2d3; }
+  .blade .field-err, .blade > .set-page .field-err, .blade .set-page > .field-err { color: #fff; background: rgba(160,20,24,.8); padding: 6px 10px; border-radius: 8px; }
+  .blade .warn-note { color: #fff3c4; }
+  .blade .drop { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.7); color: rgba(255,255,255,.92); }
+  .blade .drop.over { background: rgba(255,255,255,.28); border-color: #fff; }
+  .blade .drop svg { stroke: #fff; }
+  .blade .steps li { color: rgba(255,255,255,.8); } .blade .steps li.on { color: #fff; }
+  .blade .steps li::before { border-color: rgba(255,255,255,.6); }
+  .blade .steps li.on::before { background: #fff; color: var(--c2); box-shadow: 0 0 10px rgba(255,255,255,.6); }
+  .blade .steps li.done::before { color: #fff; border-color: #fff; }
+  .blade .bar { background: rgba(0,0,0,.25); }
+  .blade .bar > div { background: linear-gradient(180deg, #fff, #d9dcdf); box-shadow: 0 0 8px rgba(255,255,255,.5); }
+  .blade .file-card { background: rgba(0,0,0,.28); border-color: rgba(255,255,255,.4); }
+  .blade .file-card svg { stroke: #fff; }
+  .blade .log { background: rgba(12,14,16,.78); border-color: rgba(255,255,255,.35); }
+  .blade .tag { color: #ffe58a; border-color: rgba(255,229,138,.8); }
 </style>
 </head>
 <body>
-<div class="mock" id="demoBanner" hidden>Demo ohne Modul – alle Werte sind erfunden, es wird nichts gesendet</div>
+<div class="mock" id="demoBanner" hidden>Demo without a module – all values are made up, nothing is sent</div>
+<div class="mock defpass" id="defpassBanner" hidden>The Wi-Fi still uses the default password, so anyone who knows it can join. <button class="linkbtn" id="defpassFix">Change it</button></div>
 <header>
-  <div class="brand" id="brand" title="RF-Modul antwortet" aria-label="RF-Modul antwortet">
+  <div class="brand" id="brand" title="RF module responds" aria-label="RF module responds">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="12.14 2" transform="rotate(-41 12 12)"/><circle class="core" cx="12" cy="12" r="3.4"/></svg>
-    <span>RF-Modul <small>Wartung</small></span>
+    <span>RF Module <small>Maintenance</small></span>
   </div>
 
   <nav class="tabs" role="tablist">
-    <button class="on" data-tab="control" role="tab">Steuerung</button>
+    <button class="on" data-tab="control" role="tab">Control</button>
     <button data-tab="status" role="tab">Status</button>
-    <button data-tab="settings" role="tab">Einstellungen</button>
+    <button data-tab="settings" role="tab">Settings</button>
     <button data-tab="update" role="tab">Update</button>
   </nav>
 
-  <div class="toolbar" role="toolbar" aria-label="Schnellbefehle">
-    <button class="icon-btn" data-cmd="SYNC" title="Controller verbinden" aria-label="Controller verbinden">
-      <svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15"/><path d="M4 20v-5h5"/></svg><span class="ib-label">Verbinden</span>
+  <div class="toolbar" role="toolbar" aria-label="Quick commands">
+    <button class="icon-btn" data-cmd="SYNC" title="Sync controllers" aria-label="Sync controllers">
+      <svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15"/><path d="M4 20v-5h5"/></svg><span class="ib-label">Sync</span>
     </button>
-    <button class="icon-btn" data-cmd="PAD_OFF" title="Alle Controller ausschalten" aria-label="Alle Controller ausschalten">
-      <svg viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg><span class="ib-label">Controller aus</span>
+    <button class="icon-btn" data-cmd="PAD_OFF" title="Turn all controllers off" aria-label="Turn all controllers off">
+      <svg viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg><span class="ib-label">Controllers off</span>
     </button>
-    <button class="icon-btn" data-cmd="CLEAR_ALL_LED" title="Ring-Licht aus" aria-label="Ring-Licht aus">
-      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M5 19 19 5"/></svg><span class="ib-label">Ring aus</span>
+    <button class="icon-btn" data-cmd="CLEAR_ALL_LED" title="Ring light off" aria-label="Ring light off">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M5 19 19 5"/></svg><span class="ib-label">Ring off</span>
     </button>
     <span class="sep" aria-hidden="true"></span>
     <div class="sleep-menu">
-      <button class="pill" id="sleepBtn" aria-haspopup="menu" aria-expanded="false" title="Zeit bis zum Deep Sleep">
+      <button class="pill" id="sleepBtn" aria-haspopup="menu" aria-expanded="false" title="Time until deep sleep">
         <svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg>
         <b id="countdown">5:00</b>
       </button>
       <div class="menu" id="sleepMenu" role="menu" hidden>
-        <button role="menuitem" id="extend">5 Minuten länger wach</button>
-        <button role="menuitem" id="sleepNow">Jetzt schlafen legen</button>
+        <button role="menuitem" id="extend">Stay awake 5 min longer</button>
+        <button role="menuitem" id="sleepNow">Go to sleep now</button>
       </div>
     </div>
   </div>
@@ -902,33 +1058,33 @@
 
 <main>
 <div class="bladeset">
-  <button class="blade-edge" data-tab="control" role="tab" aria-selected="false" title="Steuerung"><span>Steuerung</span></button>
+  <button class="blade-edge" data-tab="control" role="tab" aria-selected="false" title="Control"><span>Control</span></button>
   <button class="blade-edge" data-tab="status" role="tab" aria-selected="false" title="Status"><span>Status</span></button>
-  <button class="blade-edge" data-tab="settings" role="tab" aria-selected="false" title="Einstellungen"><span>Einstellungen</span></button>
+  <button class="blade-edge" data-tab="settings" role="tab" aria-selected="false" title="Settings"><span>Settings</span></button>
   <button class="blade-edge" data-tab="update" role="tab" aria-selected="false" title="Update"><span>Update</span></button>
   <div class="blade-self" aria-hidden="true"><span></span></div>
   <div class="blade" id="blade">
-  <div class="blade-head"><h1 id="bladeTitle">Steuerung</h1>
-    <div class="rf-note" id="rfAlert" role="alert" hidden title="Kein Takt vom RF-Modul. Ist die Konsole eingeschaltet?">
+  <div class="blade-head"><h1 id="bladeTitle">Control</h1>
+    <div class="rf-note" id="rfAlert" role="alert" hidden title="No clock from the RF module. Is the console on?">
       <span class="rf-dot" aria-hidden="true"></span>
-      <span class="rf-txt"><b>RF-Modul antwortet nicht</b><small id="rfAlertText"></small></span>
-      <button class="small" id="retry">Erneut senden</button>
+      <span class="rf-txt"><b>RF module not responding</b><small id="rfAlertText"></small></span>
+      <button class="small" id="retry">Send again</button>
     </div>
   </div>
 <div class="panel on" id="tab-control">
 <div class="settings wide">
-  <nav class="set-nav" role="tablist" aria-label="Steuerung" aria-orientation="vertical">
-      <button role="tab" data-cat="ring" class="on" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>Ring-Licht<i class="dirty"></i></button>
-      <button role="tab" data-cat="adv" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Erweitert<i class="dirty"></i></button>
+  <nav class="set-nav" role="tablist" aria-label="Control" aria-orientation="vertical">
+      <button role="tab" data-cat="ring" class="on" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>Ring light<i class="dirty"></i></button>
+      <button role="tab" data-cat="adv" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Advanced<i class="dirty"></i></button>
   </nav>
 
   <div class="set-pages">
     <div class="set-page" data-cat="ring">
-      <h3 class="page-title">Ring-Licht</h3>
-      <p class="page-desc">Die vier Segmente um den Power-Knopf der Konsole. Die Vorschau zeigt, was zuletzt gesendet wurde.</p>
+      <h3 class="page-title">Ring light</h3>
+      <p class="page-desc">The four segments around the console's power button. The preview shows what was sent last.</p>
       <div class="group ring-preview">
         <figure>
-          <svg viewBox="0 0 100 100" id="ringSvg" aria-label="Ring-Licht, Segment antippen zum Auswählen">
+          <svg viewBox="0 0 100 100" id="ringSvg" aria-label="Ring light, tap a segment to select it">
           <circle cx="50" cy="50" r="47" fill="#0c0f0e"/>
           <path class="seg" id="q1" data-q="1" d="M50 7 A43 43 0 0 0 7 50 L23 50 A27 27 0 0 1 50 23 Z"/>
           <path class="seg" id="q2" data-q="2" d="M50 7 A43 43 0 0 1 93 50 L77 50 A27 27 0 0 0 50 23 Z"/>
@@ -940,54 +1096,54 @@
           <circle cx="50" cy="50" r="19" fill="#1a1f1c" stroke="#2a302d" pointer-events="none"/>
           <circle cx="50" cy="50" r="7" fill="none" stroke="var(--accent)" stroke-width="2.2" id="power" pointer-events="none"/>
           </svg>
-          <figcaption id="ringCaption">Ring aus</figcaption>
+          <figcaption id="ringCaption">Ring off</figcaption>
         </figure>
       </div>
 
-      <p class="group-label">Farbe für alle Segmente</p>
+      <p class="group-label">Colour for all segments</p>
       <div class="group pad">
-        <div class="swatches" role="radiogroup" aria-label="Ring-Farbe">
-        <button role="radio" data-color="O" data-cmd="CLEAR_ALL_LED"><span class="sw" style="background:var(--off);border-color:#4a524e"></span>Aus</button>
-        <button role="radio" data-color="G" data-cmd="ALL_GREEN_ON"><span class="sw" style="background:var(--accent)"></span>Grün<span class="tag" title="Befehlscode ungeprüft">?</span></button>
-        <button role="radio" data-color="R" data-cmd="ALL_RED_ON"><span class="sw" style="background:var(--red)"></span>Rot<span class="tag" title="Befehlscode ungeprüft">?</span></button>
+        <div class="swatches" role="radiogroup" aria-label="Ring colour">
+        <button role="radio" data-color="O" data-cmd="CLEAR_ALL_LED"><span class="sw" style="background:var(--off);border-color:#4a524e"></span>Off</button>
+        <button role="radio" data-color="G" data-cmd="ALL_GREEN_ON"><span class="sw" style="background:var(--accent)"></span>Green<span class="tag" title="Command code not verified">?</span></button>
+        <button role="radio" data-color="R" data-cmd="ALL_RED_ON"><span class="sw" style="background:var(--red)"></span>Red<span class="tag" title="Command code not verified">?</span></button>
         <button role="radio" data-color="A" data-cmd="ALL_AMBER_ON"><span class="sw" style="background:var(--amber)"></span>Orange</button>
         </div>
       </div>
 
-      <p class="group-label">Rot blinken lassen</p>
+      <p class="group-label">Blink red</p>
       <div class="group">
         <div class="set-row">
-          <div class="set-text"><b>Segment</b><small>Oder direkt in der Vorschau antippen.</small></div>
-          <div class="segmented target" id="target" role="radiogroup" aria-label="Welche Segmente">
-            <button role="radio" data-target="ALL" class="on">Alle</button><button role="radio" data-target="D1">1</button><button role="radio" data-target="D2">2</button><button role="radio" data-target="D3">3</button><button role="radio" data-target="D4">4</button>
+          <div class="set-text"><b>Segment</b><small>Or tap it in the preview.</small></div>
+          <div class="segmented target" id="target" role="radiogroup" aria-label="Which segments">
+            <button role="radio" data-target="ALL" class="on">All</button><button role="radio" data-target="D1">1</button><button role="radio" data-target="D2">2</button><button role="radio" data-target="D3">3</button><button role="radio" data-target="D4">4</button>
           </div>
         </div>
         <div class="set-row">
-          <div class="set-text"><b>Blinken</b><small>Sendet sofort.</small></div>
+          <div class="set-text"><b>Blink</b><small>Sends right away.</small></div>
           <div class="blink-btns">
-            <button data-speed="SLOW"><span class="pulse slow"></span>Langsam</button>
-            <button data-speed="FAST"><span class="pulse fast"></span>Schnell</button>
+            <button data-speed="SLOW"><span class="pulse slow"></span>Slow</button>
+            <button data-speed="FAST"><span class="pulse fast"></span>Fast</button>
           </div>
         </div>
       </div>
-      <p class="legend"><span class="tag" style="margin:0 4px 0 0;vertical-align:middle">?</span>Befehlscode noch nicht an der Hardware geprüft</p>
+      <p class="legend"><span class="tag" style="margin:0 4px 0 0;vertical-align:middle">?</span>Command code not yet verified on hardware</p>
     </div>
 
     <div class="set-page" data-cat="adv" hidden>
-      <h3 class="page-title">Erweitert</h3>
-      <p class="page-desc">Einzelbefehle an den LED-Controller des RF-Moduls. Im Alltag nicht nötig, die Firmware erledigt das selbst.</p>
+      <h3 class="page-title">Advanced</h3>
+      <p class="page-desc">Single commands to the LED controller of the RF module. Not needed day to day, the firmware does this itself.</p>
       <div class="group">
         <div class="set-row">
-          <div class="set-text"><b>Boot-Animation</b><small>Zeigt die Start-Animation des Rings (laut Doku nur einmal pro Einschalten).</small></div>
-          <button class="small act" data-cmd="BOOT">Abspielen<i class="state"></i></button>
+          <div class="set-text"><b>Boot animation</b><small>Plays the ring's start-up animation (only once per power-up, according to the docs).</small></div>
+          <button class="small act" data-cmd="BOOT">Play<i class="state"></i></button>
         </div>
         <div class="set-row">
-          <div class="set-text"><b>LED-Controller einschalten</b><small>INIT – nötig, bevor andere LED-Befehle wirken.</small></div>
-          <button class="small act" data-cmd="INIT">Einschalten<i class="state"></i></button>
+          <div class="set-text"><b>Turn LED controller on</b><small>INIT – needed before other LED commands work.</small></div>
+          <button class="small act" data-cmd="INIT">Turn on<i class="state"></i></button>
         </div>
         <div class="set-row">
-          <div class="set-text"><b>LED-Controller ausschalten</b><small>UNINIT – Ring und Power-LED gehen aus.</small></div>
-          <button class="small act" data-cmd="UNINIT">Ausschalten<i class="state"></i></button>
+          <div class="set-text"><b>Turn LED controller off</b><small>UNINIT – ring and power LED go off.</small></div>
+          <button class="small act" data-cmd="UNINIT">Turn off<i class="state"></i></button>
         </div>
       </div>
     </div>
@@ -998,41 +1154,41 @@
 <div class="panel" id="tab-status">
 <div class="settings wide">
   <nav class="set-nav" role="tablist" aria-label="Status" aria-orientation="vertical">
-      <button role="tab" data-cat="hist" class="on" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>Verlauf<i class="dirty"></i></button>
+      <button role="tab" data-cat="hist" class="on" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>History<i class="dirty"></i></button>
       <button role="tab" data-cat="log" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>Log<span class="badge nav-badge" id="logBadge" hidden></span></button>
   </nav>
 
   <div class="set-pages">
     <div class="set-page" data-cat="hist">
       <div class="title-row">
-        <h3 class="page-title">Verlauf</h3>
-        <span class="wake-badge" id="wakeBadge" title="Warum der Wartungsmodus läuft">
+        <h3 class="page-title">History</h3>
+        <span class="wake-badge" id="wakeBadge" title="Why maintenance mode is running">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 2.5"/></svg>
           <span id="wakeText">–</span>
         </span>
       </div>
-      <p class="page-desc">Die Befehle dieser Sitzung, der neueste oben. Fehlgeschlagene zeigen den Grund.</p>
+      <p class="page-desc">The commands of this session, newest first. Failed ones show why.</p>
       <div class="group hist-group">
         <ol class="history" id="history"></ol>
-        <p class="empty" id="historyEmpty">Noch keine Befehle gesendet.</p>
+        <p class="empty" id="historyEmpty">No commands sent yet.</p>
       </div>
     </div>
 
     <div class="set-page" data-cat="log" hidden>
       <h3 class="page-title">Log</h3>
-      <p class="page-desc">Meldungen der Firmware. Für die Fehlersuche oder um sie mitzuschicken.</p>
+      <p class="page-desc">Messages from the firmware. For troubleshooting or to attach to a report.</p>
       <div class="log-bar">
-        <div class="segmented" id="logFilter" role="radiogroup" aria-label="Log filtern">
-          <button role="radio" data-lvl="" class="on">Alle</button><button role="radio" data-lvl="W">Warnungen</button><button role="radio" data-lvl="E">Fehler</button>
+        <div class="segmented" id="logFilter" role="radiogroup" aria-label="Filter log">
+          <button role="radio" data-lvl="" class="on">All</button><button role="radio" data-lvl="W">Warnings</button><button role="radio" data-lvl="E">Errors</button>
         </div>
-        <label class="check"><input type="checkbox" id="follow" checked> Mitlaufen</label>
+        <label class="check"><input type="checkbox" id="follow" checked> Follow</label>
         <span class="spacer"></span>
-        <button class="small" id="copyLog">Kopieren</button>
-        <button class="small" id="saveLog">Speichern</button>
-        <button class="small" id="clearLog">Leeren</button>
+        <button class="small" id="copyLog">Copy</button>
+        <button class="small" id="saveLog">Save</button>
+        <button class="small" id="clearLog">Clear</button>
       </div>
       <div class="log" id="log" role="log" aria-live="off"></div>
-      <p class="empty" id="logEmpty" hidden>Keine Einträge für diesen Filter.</p>
+      <p class="empty" id="logEmpty" hidden>No entries for this filter.</p>
     </div>
   </div>
 </div>
@@ -1040,94 +1196,94 @@
 
 <div class="panel" id="tab-settings">
 <div class="settings wide">
-  <nav class="set-nav" role="tablist" aria-label="Einstellungen" aria-orientation="vertical">
-      <button role="tab" data-cat="buttons" class="on" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3"/><circle cx="12" cy="14" r="6"/><circle cx="12" cy="14" r="2"/></svg>Taster<i class="dirty" aria-label="geändert"></i></button>
-      <button role="tab" data-cat="display" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>Anzeige<i class="dirty" aria-label="geändert"></i></button>
-      <button role="tab" data-cat="maint" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8 15.5a5.5 5.5 0 0 1 8 0"/><path d="M12 19h.01"/><path d="M2 9.5a14.5 14.5 0 0 1 20 0"/></svg>Wartungsmodus<i class="dirty" aria-label="geändert"></i></button>
-      <button role="tab" data-cat="system" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>System<i class="dirty" aria-label="geändert"></i></button>
+  <nav class="set-nav" role="tablist" aria-label="Settings" aria-orientation="vertical">
+      <button role="tab" data-cat="buttons" class="on" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3"/><circle cx="12" cy="14" r="6"/><circle cx="12" cy="14" r="2"/></svg>Buttons<i class="dirty" aria-label="changed"></i></button>
+      <button role="tab" data-cat="display" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>Display<i class="dirty" aria-label="changed"></i></button>
+      <button role="tab" data-cat="maint" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8 15.5a5.5 5.5 0 0 1 8 0"/><path d="M12 19h.01"/><path d="M2 9.5a14.5 14.5 0 0 1 20 0"/></svg>Maintenance mode<i class="dirty" aria-label="changed"></i></button>
+      <button role="tab" data-cat="system" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>System<i class="dirty" aria-label="changed"></i></button>
   </nav>
 
   <div class="set-pages">
     <div class="set-page" data-cat="buttons">
-      <h3 class="page-title">Taster</h3>
-      <p class="page-desc">Was passiert, wenn man den Taster am Modul unterschiedlich lange hält.</p>
+      <h3 class="page-title">Buttons</h3>
+      <p class="page-desc">What happens when the button on the module is held for different lengths of time.</p>
       <div class="group">
         <div class="set-row">
-          <div class="set-text"><label for="hold"><b>Controller ausschalten</b></label><small>Taster so lange halten. Kürzer drücken startet den Sync.</small></div>
-          <div class="range"><input type="range" id="hold" min="1" max="8" step="0.5" value="5" data-key="hold"><output id="holdVal">5,0 s</output></div>
+          <div class="set-text"><label for="hold"><b>Turn controllers off</b></label><small>Hold the button this long. A shorter press starts the sync.</small></div>
+          <div class="range"><input type="range" id="hold" min="1" max="8" step="0.5" value="5" data-key="hold"><output id="holdVal">5.0 s</output></div>
         </div>
         <div class="set-row">
-          <div class="set-text"><label for="maint"><b>Wartungsmodus starten</b></label><small>Taster so lange halten, um WLAN und diese Seite zu starten.</small></div>
+          <div class="set-text"><label for="maint"><b>Start maintenance mode</b></label><small>Hold the button this long to start Wi-Fi and this page.</small></div>
           <div class="range"><input type="range" id="maint" min="5" max="20" step="1" value="10" data-key="maint"><output id="maintVal">10 s</output></div>
         </div>
       </div>
-        <p class="field-err" id="holdErr" hidden>„Wartungsmodus starten“ muss mindestens 2 s länger sein als „Controller ausschalten“, sonst lassen sich die beiden nicht auseinanderhalten.</p>
+        <p class="field-err" id="holdErr" hidden>“Start maintenance mode” must be at least 2 s longer than “Turn controllers off”, otherwise the two can't be told apart.</p>
     </div>
 
     <div class="set-page" data-cat="display" hidden>
-      <h3 class="page-title">Anzeige</h3>
-      <p class="page-desc">Ring-Licht der Konsole und Status-LEDs am Modul.</p>
+      <h3 class="page-title">Display</h3>
+      <p class="page-desc">The console's ring light and the status LEDs on the module.</p>
       <div class="group">
         <div class="set-row">
-          <div class="set-text"><b>Einbaulage</b><small>Wie die Konsole steht. Legt fest, welches Ring-Segment Controller 1–4 zeigt.</small></div>
-          <div class="segmented orient" id="orient" role="radiogroup" aria-label="Einbaulage">
-            <button role="radio" data-v="H" class="on"><i class="shape h"></i>Liegend</button><button role="radio" data-v="V"><i class="shape v"></i>Stehend</button>
+          <div class="set-text"><b>Orientation</b><small>How the console stands. Decides which ring segment shows controller 1–4.</small></div>
+          <div class="segmented orient" id="orient" role="radiogroup" aria-label="Orientation">
+            <button role="radio" data-v="H" class="on"><i class="shape h"></i>Horizontal</button><button role="radio" data-v="V"><i class="shape v"></i>Vertical</button>
           </div>
         </div>
       </div>
-      <p class="group-label">Status-LEDs</p>
+      <p class="group-label">Status LEDs</p>
       <div class="group">
         <div class="set-row">
-          <div class="set-text"><b>Farbe der Status-LEDs</b><small>Die beiden WS2812 am Modul.</small></div>
-          <div class="colors" role="radiogroup" aria-label="LED-Farbe">
-            <button role="radio" data-c="#ff2020" style="--c:#ff2020" title="Rot"></button><button role="radio" data-c="#20d050" style="--c:#20d050" title="Grün"></button><button role="radio" data-c="#2080ff" style="--c:#2080ff" title="Blau"></button><button role="radio" data-c="#ffa020" style="--c:#ffa020" title="Orange"></button><button role="radio" data-c="#ffffff" style="--c:#ffffff" title="Weiß"></button>
-            <label class="custom" title="Eigene Farbe"><input type="color" id="ledColor" value="#ff2020" data-key="color"><span>+</span></label>
+          <div class="set-text"><b>Status LED colour</b><small>The two WS2812 on the module.</small></div>
+          <div class="colors" role="radiogroup" aria-label="LED colour">
+            <button role="radio" data-c="#ff2020" style="--c:#ff2020" title="Red"></button><button role="radio" data-c="#20d050" style="--c:#20d050" title="Green"></button><button role="radio" data-c="#2080ff" style="--c:#2080ff" title="Blue"></button><button role="radio" data-c="#ffa020" style="--c:#ffa020" title="Orange"></button><button role="radio" data-c="#ffffff" style="--c:#ffffff" title="White"></button>
+            <label class="custom" title="Custom colour"><input type="color" id="ledColor" value="#ff2020" data-key="color"><span>+</span></label>
           </div>
         </div>
         <div class="set-row">
-          <div class="set-text"><label for="ledBright"><b>Helligkeit</b></label><small>Im Dunkeln reichen meist 10–20 %.</small></div>
+          <div class="set-text"><label for="ledBright"><b>Brightness</b></label><small>In the dark, 10–20 % is usually enough.</small></div>
           <div class="range"><input type="range" id="ledBright" min="0" max="100" step="5" value="20" data-key="bright"><output id="brightVal">20 %</output><span class="led-prev" id="ledPrev"></span></div>
         </div>
       </div>
     </div>
 
     <div class="set-page" data-cat="maint" hidden>
-      <h3 class="page-title">Wartungsmodus</h3>
-      <p class="page-desc">Das WLAN und diese Seite. Änderungen am WLAN gelten ab dem nächsten Start des Wartungsmodus.</p>
+      <h3 class="page-title">Maintenance mode</h3>
+      <p class="page-desc">The Wi-Fi and this page. Wi-Fi changes need a press on the module's button and take effect the next time maintenance mode starts.</p>
       <div class="group">
         <div class="set-row">
-          <div class="set-text"><label for="timeout"><b>Automatisch schlafen</b></label><small>Ohne Bedienung geht das Modul nach dieser Zeit wieder in den Deep Sleep.</small></div>
-          <select id="timeout" data-key="timeout"><option value="2">nach 2 min</option><option value="5" selected>nach 5 min</option><option value="10">nach 10 min</option><option value="30">nach 30 min</option></select>
+          <div class="set-text"><label for="timeout"><b>Sleep automatically</b></label><small>Without any input, the module goes back to deep sleep after this time.</small></div>
+          <select id="timeout" data-key="timeout"><option value="2">after 2 min</option><option value="5" selected>after 5 min</option><option value="10">after 10 min</option><option value="30">after 30 min</option></select>
         </div>
       </div>
-      <p class="group-label">WLAN</p>
+      <p class="group-label">Wi-Fi</p>
       <div class="group">
         <div class="set-row stack">
-          <div class="set-text"><label for="ssid"><b>Name</b></label><small>So heißt das WLAN, das das Modul aufmacht.</small></div>
+          <div class="set-text"><label for="ssid"><b>Name</b></label><small>The name of the Wi-Fi network the module opens.</small></div>
           <input type="text" id="ssid" value="XboxRF-Setup" maxlength="32" data-key="ssid" autocomplete="off">
         </div>
         <div class="set-row stack">
-          <div class="set-text"><label for="pass"><b>Passwort</b></label><small>Mindestens 8 Zeichen.</small></div>
-          <div class="pw"><input type="password" id="pass" value="xbox360rf" data-key="pass" autocomplete="new-password"><button class="small" id="pwToggle" type="button" aria-pressed="false">Zeigen</button></div>
-          <p class="field-err" id="passErr" hidden>Das Passwort braucht mindestens 8 Zeichen.</p>
+          <div class="set-text"><label for="pass"><b>Password</b></label><small>At least 8 characters.</small></div>
+          <div class="pw"><input type="password" id="pass" value="xbox360rf" data-key="pass" autocomplete="new-password"><button class="small" id="pwToggle" type="button" aria-pressed="false">Show</button></div>
+          <p class="field-err" id="passErr" hidden>The password needs at least 8 characters.</p>
         </div>
       </div>
     </div>
 
     <div class="set-page" data-cat="system" hidden>
       <h3 class="page-title">System</h3>
-      <p class="page-desc">Neustart und Zurücksetzen. Firmware-Updates gibt es im Tab „Update“.</p>
+      <p class="page-desc">Restart and reset. Firmware updates are on the “Update” tab.</p>
       <div class="group">
         <div class="set-row">
-          <div class="set-text"><b>Neu starten</b><small>Startet das Modul neu. Danach schläft es, bis der Taster gedrückt wird.</small></div>
-          <button class="small" id="reboot">Neu starten</button>
+          <div class="set-text"><b>Restart</b><small>Restarts the module. Maintenance mode starts again and this page reconnects.</small></div>
+          <button class="small" id="reboot">Restart</button>
         </div>
       </div>
-      <p class="group-label">Gefahrenbereich</p>
+      <p class="group-label">Danger zone</p>
       <div class="group danger-zone">
         <div class="set-row">
-          <div class="set-text"><b>Werkseinstellungen</b><small>Setzt alle Einstellungen auf den Auslieferungszustand zurück. Die Firmware bleibt.</small></div>
-          <button class="small danger" id="factory">Zurücksetzen</button>
+          <div class="set-text"><b>Factory reset</b><small>Resets all settings to their defaults. The firmware stays. Needs a press on the module's button.</small></div>
+          <button class="small danger" id="factory">Reset</button>
         </div>
       </div>
     </div>
@@ -1138,26 +1294,26 @@
 <div class="panel" id="tab-update">
 <div class="settings wide">
   <nav class="set-nav" role="tablist" aria-label="Update" aria-orientation="vertical">
-      <button role="tab" data-cat="flash" class="on" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>Aktualisieren<i class="dirty"></i></button>
-      <button role="tab" data-cat="info" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg>Installierte Version<i class="dirty"></i></button>
-      <button role="tab" data-cat="back" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Vorherige Version<i class="dirty"></i></button>
+      <button role="tab" data-cat="flash" class="on" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>Update firmware<i class="dirty"></i></button>
+      <button role="tab" data-cat="info" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg>Installed version<i class="dirty"></i></button>
+      <button role="tab" data-cat="back" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Previous version<i class="dirty"></i></button>
   </nav>
 
   <div class="set-pages">
     <div class="set-page" data-cat="flash">
-      <h3 class="page-title">Firmware aktualisieren</h3>
-      <p class="page-desc">Neue Firmware als <code>.bin</code> hochladen. Sie landet in der freien Partition; startet sie nicht sauber, bootet das Modul automatisch wieder die bisherige Version.</p>
+      <h3 class="page-title">Update firmware</h3>
+      <p class="page-desc">Upload a new firmware as <code>.bin</code>. It goes into the free partition; if it doesn't start properly, the module boots the previous version again by itself. Installing needs a short press on the module's button.</p>
       <div class="group ota">
         <ol class="steps" id="steps">
-          <li class="on">Datei wählen</li><li>Prüfen</li><li>Übertragen</li><li>Neustart</li>
+          <li class="on">Choose file</li><li>Check</li><li>Upload</li><li>Restart</li>
         </ol>
 
         <!-- step 1 -->
         <div class="ota-step" id="otaPick">
-          <div class="drop" id="drop" tabindex="0" role="button" aria-label="Firmware-Datei auswählen">
+          <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose firmware file">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
-            <b>Firmware-Datei hierher ziehen</b>
-            <span>oder klicken zum Auswählen · <code>.bin</code>, höchstens <span id="dropMax">960 KB</span></span>
+            <b>Drop the firmware file here</b>
+            <span>or click to choose · <code>.bin</code>, at most <span id="dropMax">960 KB</span></span>
           </div>
           <p class="field-err" id="dropErr" hidden></p>
           <input type="file" id="file" accept=".bin" hidden>
@@ -1171,19 +1327,19 @@
             <span class="ver" id="fVer"></span>
           </div>
           <ul class="checks" id="checks"></ul>
-          <label class="check confirm" id="olderWrap" hidden><input type="checkbox" id="olderOk"> Ich will trotzdem eine ältere oder gleiche Version installieren</label>
+          <label class="check confirm" id="olderWrap" hidden><input type="checkbox" id="olderOk"> Install an older or the same version anyway</label>
           <div class="ota-actions">
-            <button id="otherFile">Andere Datei</button>
-            <button class="primary" id="install">Installieren</button>
+            <button id="otherFile">Other file</button>
+            <button class="primary" id="install">Install</button>
           </div>
         </div>
 
         <!-- step 3 -->
         <div class="ota-step" id="otaUpload" hidden>
-          <div class="up-head"><b id="upPct">0 %</b><span id="upInfo">wird übertragen …</span></div>
+          <div class="up-head"><b id="upPct">0 %</b><span id="upInfo">uploading …</span></div>
           <div class="bar"><div id="progress"></div></div>
-          <p class="warn-note">Seite offen lassen und das Modul nicht vom Strom trennen.</p>
-          <div class="ota-actions"><button id="cancelUp">Abbrechen</button></div>
+          <p class="warn-note">Keep this page open and don't disconnect the module from power.</p>
+          <div class="ota-actions"><button id="cancelUp">Cancel</button></div>
         </div>
 
         <!-- step 4 -->
@@ -1197,44 +1353,44 @@
               <circle class="bcore" cx="60" cy="60" r="20"/>
               <path class="bpow" d="M60 50v9M54 53.5a9 9 0 1 0 12 0"/>
             </svg>
-            <div><b id="rbTitle">Modul startet neu …</b><small id="rbText">Die Seite verbindet sich gleich automatisch wieder.</small></div>
+            <div><b id="rbTitle">Module is restarting …</b><small id="rbText">The page reconnects automatically in a moment.</small></div>
           </div>
-          <div class="ota-actions"><button id="otaDone" hidden>Fertig</button></div>
+          <div class="ota-actions"><button id="otaDone" hidden>Done</button></div>
         </div>
 
       </div>
     </div>
 
     <div class="set-page" data-cat="info" hidden>
-      <h3 class="page-title">Installierte Version</h3>
-      <p class="page-desc">Was gerade auf dem Modul läuft.</p>
+      <h3 class="page-title">Installed version</h3>
+      <p class="page-desc">What is running on the module right now.</p>
       <div class="group">
         <div class="set-row info"><span class="set-text"><b>Version</b></span><span class="val" id="curVer">–</span></div>
-        <div class="set-row info"><span class="set-text"><b>Gebaut</b></span><span class="val" id="curBuilt">–</span></div>
+        <div class="set-row info"><span class="set-text"><b>Built</b></span><span class="val" id="curBuilt">–</span></div>
         <div class="set-row info"><span class="set-text"><b>ESP-IDF</b></span><span class="val" id="curIdf">–</span></div>
-        <div class="set-row info"><span class="set-text"><b>Aktive Partition</b></span><span class="val" id="curPart">–</span></div>
+        <div class="set-row info"><span class="set-text"><b>Active partition</b></span><span class="val" id="curPart">–</span></div>
       </div>
       <p class="group-label">Hardware</p>
       <div class="group">
         <div class="set-row info"><span class="set-text"><b>Chip</b></span><span class="val" id="curChip">–</span></div>
-        <div class="set-row info"><span class="set-text"><b>Data-Leitung</b></span><span class="val">GPIO 6</span></div>
-        <div class="set-row info"><span class="set-text"><b>Clock-Leitung</b></span><span class="val">GPIO 7</span></div>
-        <div class="set-row info"><span class="set-text"><b>WS2812-LEDs</b></span><span class="val">GPIO 3 · 2 Stück</span></div>
+        <div class="set-row info"><span class="set-text"><b>Data line</b></span><span class="val">GPIO 6</span></div>
+        <div class="set-row info"><span class="set-text"><b>Clock line</b></span><span class="val">GPIO 7</span></div>
+        <div class="set-row info"><span class="set-text"><b>WS2812 LEDs</b></span><span class="val">GPIO 3 · 2 pcs</span></div>
       </div>
     </div>
 
     <div class="set-page" data-cat="back" hidden>
-      <h3 class="page-title">Vorherige Version</h3>
-      <p class="page-desc">Die Version vor dem letzten Update liegt noch in der anderen Partition. Macht die neue Firmware Probleme, kann man dorthin zurückwechseln.</p>
+      <h3 class="page-title">Previous version</h3>
+      <p class="page-desc">The version from before the last update is still in the other partition. If the new firmware causes problems, you can switch back to it.</p>
       <div class="group">
-        <div class="set-row info"><span class="set-text"><b>Verfügbar</b></span><span class="val" id="prevVer">–</span></div>
+        <div class="set-row info"><span class="set-text"><b>Available</b></span><span class="val" id="prevVer">–</span></div>
         <div class="set-row info"><span class="set-text"><b>Partition</b></span><span class="val" id="prevPart">–</span></div>
       </div>
-      <p class="group-label">Zurückwechseln</p>
+      <p class="group-label">Switch back</p>
       <div class="group danger-zone">
         <div class="set-row">
-          <div class="set-text"><b>Auf vorherige Version wechseln</b><small id="prevText">–</small></div>
-          <button class="small" id="rollback">Zurückwechseln</button>
+          <div class="set-text"><b>Switch to the previous version</b><small id="prevText">–</small></div>
+          <button class="small" id="rollback">Switch back</button>
         </div>
       </div>
     </div>
@@ -1246,15 +1402,23 @@
 </main>
 
 <footer>
-  <span class="conn ok" id="conn"><i class="led"></i><span id="connText">Verbinde …</span></span>
-  <span class="meta"><span>Laufzeit <b id="uptime">–</b></span><span id="memWrap">Speicher <span class="meter inline"><span id="memBar" style="width:0"></span></span> <span id="memText">–</span></span><span>Firmware <span id="footVer">–</span> · ESP-IDF <span id="footIdf">–</span></span><span id="footChip">–</span><span>MIT-Lizenz</span></span>
+  <span class="conn ok" id="conn"><i class="led"></i><span id="connText">Connecting …</span></span>
+  <span class="meta"><span>Uptime <b id="uptime">–</b></span><span id="memWrap">Memory <span class="meter inline"><span id="memBar" style="width:0"></span></span> <span id="memText">–</span></span><span>Firmware <span id="footVer">–</span> · ESP-IDF <span id="footIdf">–</span></span><span id="footChip">–</span><span>Apache-2.0</span></span>
 </footer>
 
-<div class="savebar" id="savebar" role="region" aria-label="Ungespeicherte Änderungen">
-  <span>Ungespeicherte Änderungen</span>
-  <button class="small" id="discard">Verwerfen</button>
-  <button class="small primary" id="save">Speichern</button>
+<div class="savebar" id="savebar" role="region" aria-label="Unsaved changes">
+  <span>Unsaved changes</span>
+  <button class="small" id="discard">Discard</button>
+  <button class="small primary" id="save">Save</button>
 </div>
+
+<dialog class="confirm-dlg" id="confirmDlg" aria-labelledby="cfTitle">
+  <div class="cf-btn" aria-hidden="true"><span></span></div>
+  <h2 id="cfTitle">Press the button on the module</h2>
+  <p>A short press on the module's button allows: <b id="cfWhat">–</b></p>
+  <p class="cf-sub">The LEDs on the module blink white while it waits · <span id="cfLeft">30 s</span> left</p>
+  <button class="small" id="cfCancel">Cancel</button>
+</dialog>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -1266,13 +1430,13 @@ const logEl = $('#log');
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const form = o => new URLSearchParams(o).toString();
 
-async function api(method, path, body) {
+// 'token' comes from confirmOnModule() for actions the module wants confirmed with its button
+async function api(method, path, body, token) {
   if (DEMO) return demo.handle(method, path, body);
-  const r = await fetch(path, {
-    method, cache: 'no-store',
-    headers: body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : undefined,
-    body: body ? form(body) : undefined,
-  });
+  const headers = {};
+  if (body) headers['Content-Type'] = 'application/x-www-form-urlencoded';
+  if (token) headers['X-Confirm'] = token;
+  const r = await fetch(path, { method, cache: 'no-store', headers, body: body ? form(body) : undefined });
   let j = null;
   try { j = await r.json(); } catch { /* not JSON */ }
   if (!r.ok) throw new Error((j && j.err) || `HTTP ${r.status}`);
@@ -1280,19 +1444,20 @@ async function api(method, path, body) {
 }
 
 // Uploads the firmware with progress. Returns { promise, abort }.
-function uploadFirmware(file, onProgress) {
+function uploadFirmware(file, token, onProgress) {
   if (DEMO) return demo.upload(file, onProgress);
   const xhr = new XMLHttpRequest();
   const promise = new Promise((resolve, reject) => {
     xhr.open('POST', '/api/ota');
     xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+    xhr.setRequestHeader('X-Confirm', token);
     xhr.upload.onprogress = e => e.lengthComputable && onProgress(e.loaded, e.total);
     xhr.onload = () => {
       let j = null; try { j = JSON.parse(xhr.responseText); } catch { }
       xhr.status === 200 && j && j.ok ? resolve(j) : reject(new Error((j && j.err) || `HTTP ${xhr.status}`));
     };
-    xhr.onerror = () => reject(new Error('Verbindung abgebrochen'));
-    xhr.onabort = () => reject(new Error('abgebrochen'));
+    xhr.onerror = () => reject(new Error('Connection lost'));
+    xhr.onabort = () => reject(new Error('aborted'));
     xhr.send(file);
   });
   return { promise, abort: () => xhr.abort() };
@@ -1312,10 +1477,10 @@ const demo = {
     const touch = () => { this.deadline = Math.max(this.deadline, Date.now() + this.cfg.timeout * 60000); };
     switch (`${method} ${p}`) {
       case 'GET /api/status': return {
-        ...this.fw, project: '360ti-RF-Modul', date: 'Dec 20 2026', time: '14:32:00', idf: 'v6.1.1', wake: 'Taster SW1 · 10 s gehalten',
+        ...this.fw, project: '360ti-RF-Modul', date: 'Dec 20 2026', time: '14:32:00', idf: 'v6.1.1', wake: 'Button SW1 · held 10 s',
         ssid: this.cfg.ssid, nextSize: 983040, chip: 'ESP32-C3 rev 0.4', ip: '192.168.4.1', clients: 1,
         uptime: Math.floor((Date.now() - this.t0) / 1000) + 42, heapFree: 219000, heapTotal: 321000,
-        remaining: Math.max(0, Math.floor((this.deadline - Date.now()) / 1000)), timeout: +this.cfg.timeout };
+        remaining: Math.max(0, Math.floor((this.deadline - Date.now()) / 1000)), timeout: +this.cfg.timeout, defpass: this.cfg.pass === 'xbox360rf' };
       case 'POST /api/cmd': {
         touch(); this.log('I', 'RF', `Sending ${body.cmd}`); await this.wait(250);
         return { ok: true };
@@ -1328,6 +1493,17 @@ const demo = {
       case 'POST /api/extend': this.deadline = Math.max(this.deadline, Date.now()) + 300000; return { ok: true, remaining: Math.floor((this.deadline - Date.now()) / 1000) };
       case 'POST /api/sleep': this.log('I', 'WEB', 'Sleep requested'); this.deadline = 0; return { ok: true };
       case 'POST /api/reboot': this.restart(); return { ok: true };
+      case 'POST /api/confirm':
+        if (body.action === 'cancel') { this.cf = null; return { ok: true }; }
+        this.cf = { action: body.action, until: Date.now() + 30000, token: '' };
+        this.log('I', 'MAINT', `Waiting for the button: ${body.action}`);
+        // demo: the "button" is pressed after 2.5 s
+        setTimeout(() => { const c = this.cf; if (c && !c.token) { c.token = 'demo'; c.until = Date.now() + 60000; this.log('I', 'MAINT', `Confirmed at the module: ${c.action}`); } }, 2500);
+        return { ok: true, wait: 30 };
+      case 'GET /api/confirm': {
+        const c = this.cf && Date.now() < this.cf.until ? this.cf : null;
+        return { ok: true, state: !c ? 'none' : c.token ? 'confirmed' : 'pending', action: c ? c.action : '', left: c ? Math.floor((c.until - Date.now()) / 1000) : 0, token: c ? c.token : '' };
+      }
       case 'POST /api/rollback': { const f = this.fw; this.fw = { fw: f.prev, prev: f.fw, part: f.next, next: f.part }; this.restart(); return { ok: true }; }
     }
     throw new Error('HTTP 404');
@@ -1348,12 +1524,12 @@ const demo = {
         }
       }, 150);
     });
-    return { promise, abort: () => { clearInterval(h); rejectFn(new Error('abgebrochen')); } };
+    return { promise, abort: () => { clearInterval(h); rejectFn(new Error('aborted')); } };
   },
 };
 if (DEMO) {
   $('#demoBanner').hidden = false;
-  [['I', 'BOOT', 'Maintenance mode: Taster SW1 · 10 s gehalten'], ['I', 'BOOT', 'Firmware 0.2.0, partition ota_0'],
+  [['I', 'BOOT', 'Maintenance mode: Button SW1 · held 10 s'], ['I', 'BOOT', 'Firmware 0.2.0, partition ota_0'],
    ['I', 'WIFI', 'AP "XboxRF-Setup" started, 192.168.4.1'], ['I', 'HTTP', 'Server listening on :80'], ['I', 'WIFI', 'Client connected']]
     .forEach(([l, t, m]) => demo.log(l, t, m));
 }
@@ -1374,7 +1550,7 @@ function renderLog() {
   badge.hidden = !(nE || nW);
   badge.textContent = nE || nW;
   badge.className = 'badge nav-badge' + (nE ? '' : ' warn');
-  badge.title = `${nE} Fehler, ${nW} Warnungen`;
+  badge.title = `${nE} errors, ${nW} warnings`;
   if ($('#follow').checked) logEl.scrollTop = logEl.scrollHeight;
 }
 async function pollLog() {
@@ -1391,10 +1567,10 @@ async function pollLog() {
 const cmdHistory = [];
 function rel(ms) {
   const s = Math.floor((Date.now() - ms) / 1000);
-  if (s < 5) return 'gerade eben';
-  if (s < 60) return `vor ${s} s`;
-  if (s < 3600) return `vor ${Math.floor(s / 60)} min`;
-  return `vor ${Math.floor(s / 3600)} h`;
+  if (s < 5) return 'just now';
+  if (s < 60) return `${s} s ago`;
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  return `${Math.floor(s / 3600)} h ago`;
 }
 function renderHistory() {
   $('#history').innerHTML = cmdHistory.slice().reverse().map(h =>
@@ -1404,11 +1580,47 @@ function renderHistory() {
   const bad = !!(last && !last.ok && last.timeout);
   const brand = $('#brand');
   brand.classList.toggle('bad', bad);
-  brand.title = brand.ariaLabel = bad ? 'RF-Modul antwortet nicht' : 'RF-Modul antwortet';
+  brand.title = brand.ariaLabel = bad ? 'RF module not responding' : 'RF module responds';
   $('#rfAlert').hidden = !bad;
-  if (bad) $('#rfAlertText').textContent = `„${last.label}“ ${rel(last.at)} · kein Takt – Konsole an?`;
+  if (bad) $('#rfAlertText').textContent = `“${last.label}” ${rel(last.at)} · no clock – is the console on?`;
 }
 function addHistory(cmd, ok, err, timeout) { cmdHistory.push({ cmd, label: cmdLabel(cmd), ok, err, timeout, at: Date.now() }); if (cmdHistory.length > 30) cmdHistory.shift(); renderHistory(); }
+// ---------- confirmation at the module (update, switching back, factory reset, Wi-Fi changes) ----------
+// Asks the module to wait for a short press on its button; resolves with a one-time token for that action.
+// Rejects with Error('cancelled') when the user cancels, or with the reason otherwise.
+const confirmDlg = $('#confirmDlg');
+let confirmCancel = null;
+async function confirmOnModule(action, what) {
+  const r = await api('POST', '/api/confirm', { action });   // throws "Another device is waiting …"
+  $('#cfWhat').textContent = what;
+  $('#cfLeft').textContent = `${r.wait || 30} s`;
+  confirmDlg.showModal();
+  try {
+    return await new Promise((resolve, reject) => {
+      const t = setInterval(async () => {
+        let j;
+        try { j = await api('GET', '/api/confirm'); } catch { return; }   // keep trying while the connection hiccups
+        if (j.state === 'pending') { $('#cfLeft').textContent = `${j.left} s`; return; }
+        clearInterval(t);
+        if (j.state === 'confirmed' && j.token) resolve(j.token);
+        else reject(new Error(j.state === 'busy' ? 'Another device is waiting for a confirmation' : 'Not confirmed in time'));
+      }, 500);
+      confirmCancel = () => { clearInterval(t); api('POST', '/api/confirm', { action: 'cancel' }).catch(() => {}); reject(new Error('cancelled')); };
+    });
+  } finally {
+    confirmCancel = null;
+    confirmDlg.close();
+  }
+}
+const cancelled = e => e.message === 'cancelled';
+$('#cfCancel').onclick = () => confirmCancel && confirmCancel();
+confirmDlg.addEventListener('cancel', e => { e.preventDefault(); if (confirmCancel) confirmCancel(); });   // Esc key
+$('#defpassFix').onclick = () => {
+  location.hash = 'settings';
+  showCat('maint', document.querySelector('#tab-settings .settings'));
+  setTimeout(() => $('#pass').focus(), 350);
+};
+
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2200); }
 
 // ---------- ring preview (shows what was sent last; the module itself reports nothing back) ----------
@@ -1424,7 +1636,9 @@ function drawRing() {
   $('#power').style.opacity = ring.power ? 1 : .2;
 }
 const setAll = (c, b=null) => { ring.q = [c,c,c,c]; ring.blink = [b,b,b,b]; };
+let ringAnim = null;  // SYNC/BOOT preview animation; a newer command stops it
 function applyCmd(cmd) {
+  clearInterval(ringAnim); ringAnim = null;
   switch (cmd) {
     case 'INIT': ring.power = true; break;
     case 'UNINIT': ring.power = false; setAll('O'); break;
@@ -1433,11 +1647,11 @@ function applyCmd(cmd) {
     case 'ALL_AMBER_ON': setAll('A'); break;
     case 'ALL_GREEN_OFF': case 'ALL_RED_OFF': case 'CLEAR_ALL_LED': setAll('O'); break;
     case 'SYNC': {
-      let i = 0; const h = setInterval(() => { ring.q = ['O','O','O','O']; ring.q[i % 4] = 'G'; drawRing(); if (++i > 11) { clearInterval(h); setAll('O'); drawRing(); syncControls(); } }, 150);
+      let i = 0; ringAnim = setInterval(() => { ring.q = ['O','O','O','O']; ring.q[i % 4] = 'G'; drawRing(); if (++i > 11) { clearInterval(ringAnim); ringAnim = null; setAll('O'); drawRing(); syncControls(); } }, 150);
       return;
     }
     case 'BOOT': {
-      let i = 0; const h = setInterval(() => { ring.q = ring.q.map((_, k) => k <= i % 4 ? 'G' : 'O'); drawRing(); if (++i > 7) { clearInterval(h); setAll('O'); drawRing(); syncControls(); } }, 180);
+      let i = 0; ringAnim = setInterval(() => { ring.q = ring.q.map((_, k) => k <= i % 4 ? 'G' : 'O'); drawRing(); if (++i > 7) { clearInterval(ringAnim); ringAnim = null; setAll('O'); drawRing(); syncControls(); } }, 180);
       return;
     }
     default: {
@@ -1451,23 +1665,23 @@ function applyCmd(cmd) {
   }
   drawRing();
 }
-const TARGET_LABEL = { ALL: 'alle Segmente', D1: 'Segment 1', D2: 'Segment 2', D3: 'Segment 3', D4: 'Segment 4' };
-const COLOR_LABEL = { O: 'aus', G: 'grün', R: 'rot', A: 'orange' };
+const TARGET_LABEL = { ALL: 'all segments', D1: 'Segment 1', D2: 'Segment 2', D3: 'Segment 3', D4: 'Segment 4' };
+const COLOR_LABEL = { O: 'off', G: 'green', R: 'red', A: 'orange' };
 function cmdLabel(cmd) {
-  const fixed = { SYNC: 'Controller verbinden', PAD_OFF: 'Alle Controller aus', BOOT: 'Boot-Animation', INIT: 'LED-Controller ein',
-    UNINIT: 'LED-Controller aus', CLEAR_ALL_LED: 'Ring aus', ALL_GREEN_ON: 'Ring grün', ALL_RED_ON: 'Ring rot', ALL_AMBER_ON: 'Ring orange',
-    RF_POS_H: 'Einbaulage horizontal', RF_POS_V: 'Einbaulage vertikal' };
+  const fixed = { SYNC: 'Sync controllers', PAD_OFF: 'All controllers off', BOOT: 'Boot animation', INIT: 'LED controller on',
+    UNINIT: 'LED controller off', CLEAR_ALL_LED: 'Ring off', ALL_GREEN_ON: 'Ring green', ALL_RED_ON: 'Ring red', ALL_AMBER_ON: 'Ring orange',
+    RF_POS_H: 'Orientation horizontal', RF_POS_V: 'Orientation vertical' };
   if (fixed[cmd]) return fixed[cmd];
   const m = cmd.match(/^(ALL|D[1-4])_(SLOW|FAST)_RED$/);
-  return m ? `Rot ${m[2] === 'SLOW' ? 'langsam' : 'schnell'} blinken (${TARGET_LABEL[m[1]]})` : cmd;
+  return m ? `Blink red ${m[2] === 'SLOW' ? 'slowly' : 'fast'} (${TARGET_LABEL[m[1]]})` : cmd;
 }
 function describeRing() {
-  if (!ring.power) return 'LED-Controller aus';
+  if (!ring.power) return 'LED controller off';
   const same = ring.q.every(c => c === ring.q[0]) && ring.blink.every(b => b === ring.blink[0]);
-  if (same && !ring.blink[0]) return ring.q[0] === 'O' ? 'Ring aus' : `Alle Segmente ${COLOR_LABEL[ring.q[0]]}`;
-  if (same) return `Alle Segmente blinken rot (${ring.blink[0] === 'slow' ? 'langsam' : 'schnell'})`;
+  if (same && !ring.blink[0]) return ring.q[0] === 'O' ? 'Ring off' : `All segments ${COLOR_LABEL[ring.q[0]]}`;
+  if (same) return `All segments blink red (${ring.blink[0] === 'slow' ? 'slow' : 'fast'})`;
   const blinking = ring.blink.map((b, i) => b ? i + 1 : null).filter(Boolean);
-  return blinking.length ? `Segment ${blinking.join(', ')} blinkt rot` : 'Gemischt';
+  return blinking.length ? `Segment ${blinking.join(', ')} blinks red` : 'Mixed';
 }
 function syncControls() {
   const same = ring.power && ring.q.every(c => c === ring.q[0]) && ring.blink.every(b => !b);
@@ -1490,11 +1704,11 @@ async function send(cmd, btn) {
       addHistory(cmd, true);
       toast(`${cmdLabel(cmd)} ✓`);
     } else {
-      addHistory(cmd, false, 'Zeitüberschreitung – kein Takt vom RF-Modul', true);
-      toast(`${cmdLabel(cmd)} fehlgeschlagen`);
+      addHistory(cmd, false, 'Timeout – no clock from the RF module', true);
+      toast(`${cmdLabel(cmd)} failed`);
     }
   } catch (e) {
-    addHistory(cmd, false, `Nicht gesendet: ${e.message}`, false);
+    addHistory(cmd, false, `Not sent: ${e.message}`, false);
     toast(`${cmdLabel(cmd)}: ${e.message}`);
   }
   if (btn) { btn.classList.remove('sending'); if (ok) { btn.classList.add('done'); setTimeout(() => btn.classList.remove('done'), 1800); } }
@@ -1508,7 +1722,7 @@ const TAB_ORDER = ['control', 'status', 'settings', 'update'];
 let bladeIdx = -1;
 function showTab(name) {
   if (!document.getElementById('tab-' + name)) name = 'control';
-  // Blades: Kanten links/rechts der aktiven Blade anordnen, neue Blade hereingleiten lassen
+  // Blades: arrange the edges left/right of the active blade, slide the new blade in
   const idx = TAB_ORDER.indexOf(name);
   document.body.dataset.tab = name;
   document.querySelectorAll('.blade-edge').forEach(e => {
@@ -1531,50 +1745,35 @@ function showTab(name) {
   if (name === 'status') { renderHistory(); if ($('#follow').checked) logEl.scrollTop = logEl.scrollHeight; }
 }
 document.querySelectorAll('.tabs button, .blade-edge').forEach(b => b.onclick = () => { location.hash = b.dataset.tab; });
-// Blade-Kanten leicht gebogen (in der Mitte zur aktiven Blade hin) mit kurzer Lasche um die Beschriftung.
-// Die Form hängt von der Höhe ab, deshalb wird sie hier in Pixeln berechnet.
-const BOW = 16, STRIP = 54, TAB = 16, RAMP = 30, END = 0, RAMP_TOP = 20, RUNOUT = 120;
+// Blade edges: arc on the left side plus a tab around the label that sticks out to the left,
+// with a short round step at the top and a long, soft run-out at the bottom (like the original).
+// The shape depends on the height, so it is computed here and handed to CSS as --shape.
+const EDGE = { R: 30, TAB: 18, OUT: 18, W: 64, STEP: 16, RUN: 190, PAD_TOP: 22, PAD_BOT: 70, VIS: 34 };
 function shapeEdges() {
+  if (!matchMedia('(min-width: 900px)').matches) return;
   const sm = t => t * t * (3 - 2 * t);
   document.querySelectorAll('.blade-edge:not([hidden]), .blade-self').forEach(el => {
-    const H = el.clientHeight, W = el.clientWidth, span = el.querySelector('span');
+    const H = el.clientHeight, span = el.querySelector('span');
     if (!H || !span) return;
-    const right = el.classList.contains('right');
-    const off = y => { const f = BOW * Math.sin(Math.PI * y / H); return right ? BOW - f : f; };
-    // oben kurze, runde Stufe; unten läuft die Lasche wie im Original in einer langen, weichen Kurve aus
-    const t0 = span.offsetTop, t1 = t0 + span.offsetHeight + RUNOUT - 20;
-    const g = y => y < t0 || y > t1 ? 0 : y < t0 + RAMP_TOP ? sm((y - t0) / RAMP_TOP) : y > t1 - RUNOUT ? sm((t1 - y) / RUNOUT) : 1;
-    // abgerundete Enden oben und unten; bei der eigenen Lasche nur außen (links), rechts schließt die Blade an
-    const self = el.classList.contains('blade-self');
-    const cut = y => y < END ? END - Math.sqrt(END * END - (END - y) ** 2) : y > H - END ? END - Math.sqrt(END * END - (y - H + END) ** 2) : 0;
-    const ys = [];
-    for (let y = 0; y < END; y += 1) ys.push(y);
-    for (let y = END; y < H - END; y += 3) ys.push(y);
-    for (let y = H - END; y <= H; y += 1) ys.push(y);
+    const { R, TAB, OUT, W, STEP, RUN, PAD_TOP, PAD_BOT, VIS } = EDGE;
+    const arc = y => { const v = (y - H / 2) / (H / 2); return R * (1 - Math.sqrt(Math.max(0, 1 - v * v))); };
+    const t0 = span.offsetTop - PAD_TOP, t1 = span.offsetTop + span.offsetHeight + PAD_BOT;
+    const g = y => y < t0 || y > t1 + RUN ? 0 : y < t0 + STEP ? sm((y - t0) / STEP) : y <= t1 ? 1 : sm(1 - (y - t1) / RUN);
+    const left = y => OUT + arc(y) - TAB * g(y);          // x inside ::before, which starts OUT px left of the edge
+    const ys = []; for (let y = 0; y < H; y += 3) ys.push(y); ys.push(H);
     const px = (x, y) => `${x.toFixed(1)}px ${y.toFixed(1)}px`;
-    const rightSide = ys.map(y => px(off(y) + TAB + STRIP - (self ? 0 : cut(y)), y));
-    const leftSide = ys.slice().reverse().map(y => px(off(y) + TAB * (1 - g(y)) + cut(y), y));
-    el.style.setProperty('--shape', `polygon(${rightSide.concat(leftSide).join(',')})`);
-    const ty = ys.filter(y => y >= t0 && y <= t1);
-    el.style.setProperty('--tab', `polygon(${ty.map(y => px(off(y) + TAB + STRIP, y)).concat(ty.slice().reverse().map(y => px(off(y) + TAB * (1 - g(y)), y))).join(',')})`);
-    const visible = self ? TAB + STRIP : STRIP;   // sichtbare Breite der Lasche: rechts liegt der nächste Streifen mit seiner Lasche darüber
+    const pts = [px(OUT + W, 0), px(OUT + W, H)].concat(ys.slice().reverse().map(y => px(left(y), y)));
+    el.style.setProperty('--shape', `polygon(${pts.join(',')})`);
+    // the tab itself (only where it sticks out) gets a slightly darker grey, like the original
+    const ty = ys.filter(y => g(y) > 0.01);
+    if (ty.length) el.style.setProperty('--tab', `polygon(${ty.map(y => px(left(y) + (VIS + TAB + 4) * Math.min(1, g(y) * 1.8), y))
+      .concat(ty.slice().reverse().map(y => px(left(y), y))).join(',')})`);
+    // label centred on the visible part of the tab (the next strip covers everything right of it)
     const tc = span.offsetTop + span.offsetHeight / 2;
-    span.style.transform = `translateX(${(off(tc) + visible / 2 - W / 2).toFixed(1)}px)`;
+    const x0 = arc(tc) - TAB, vis = el.classList.contains('blade-self') ? W - x0 - 16 : VIS + TAB;
+    span.style.left = (x0 + vis / 2 - span.offsetWidth / 2).toFixed(1) + 'px';
   });
 }
-// Blade selbst: Seiten mit derselben Biegung wie die Streifen (in der Mitte nach innen)
-function shapeBlade() {
-  const b = $('#blade');
-  if (!matchMedia('(min-width: 900px)').matches) { b.style.removeProperty('clip-path'); return; }
-  const H = b.offsetHeight, W = b.offsetWidth; if (!H) return;
-  const f = y => BOW * Math.sin(Math.PI * y / H);
-  const ys = []; for (let y = 0; y < H; y += 4) ys.push(y); ys.push(H);
-  const pts = ys.map(y => `${(W - f(y)).toFixed(1)}px ${y.toFixed(1)}px`)
-    .concat(ys.slice().reverse().map(y => `${f(y).toFixed(1)}px ${y.toFixed(1)}px`));
-  b.style.clipPath = `polygon(${pts.join(',')})`;
-}
-const shapeEdgesOnly = shapeEdges;
-shapeEdges = () => { shapeEdgesOnly(); shapeBlade(); };
 const showTabPlain = showTab;
 showTab = name => { showTabPlain(name); requestAnimationFrame(shapeEdges); };
 new ResizeObserver(() => shapeEdges()).observe(document.querySelector('.bladeset'));
@@ -1606,7 +1805,7 @@ $('#retry').onclick = () => { const last = cmdHistory[cmdHistory.length - 1]; if
 const KEYS = ['hold', 'maint', 'timeout', 'orient', 'color', 'bright', 'ssid', 'pass'];
 let saved = null;
 const pickCfg = j => Object.fromEntries(KEYS.map(k => [k, String(j[k])]));
-const fmtS = v => (+v).toFixed(+v % 1 ? 1 : 0).replace('.', ',') + ' s';
+const fmtS = v => (+v).toFixed(+v % 1 ? 1 : 0) + ' s';
 function readForm() {
   const f = {};
   document.querySelectorAll('[data-key]').forEach(i => f[i.dataset.key] = i.value);
@@ -1650,7 +1849,7 @@ function refreshSettings() {
 }
 async function loadSettings() {
   try { saved = pickCfg(await api('GET', '/api/settings')); writeForm(saved); }
-  catch (e) { toast(`Einstellungen nicht geladen: ${e.message}`); }
+  catch (e) { toast(`Settings not loaded: ${e.message}`); }
 }
 document.querySelectorAll('[data-key]').forEach(i => i.addEventListener('input', refreshSettings));
 document.querySelectorAll('#orient button').forEach(b => b.onclick = () => {
@@ -1661,34 +1860,37 @@ document.querySelectorAll('.colors button').forEach(b => b.onclick = () => { $('
 $('#pwToggle').onclick = () => {
   const show = $('#pass').type === 'password';
   $('#pass').type = show ? 'text' : 'password';
-  $('#pwToggle').textContent = show ? 'Verbergen' : 'Zeigen';
+  $('#pwToggle').textContent = show ? 'Hide' : 'Show';
   $('#pwToggle').setAttribute('aria-pressed', show);
 };
-$('#discard').onclick = () => { if (saved) { writeForm(saved); toast('Änderungen verworfen'); } };
+$('#discard').onclick = () => { if (saved) { writeForm(saved); toast('Changes discarded'); } };
 $('#save').onclick = async () => {
   const f = readForm();
   if (!validate(f)) return;
   $('#save').disabled = true;
   try {
-    if (f.orient !== saved.orient) await send(f.orient === 'H' ? 'RF_POS_H' : 'RF_POS_V');
     const wifiChanged = f.ssid !== saved.ssid || f.pass !== saved.pass;
-    saved = pickCfg(await api('POST', '/api/settings', f));
+    const token = wifiChanged ? await confirmOnModule('wifi', 'Change the Wi-Fi name or password') : null;
+    if (f.orient !== saved.orient) await send(f.orient === 'H' ? 'RF_POS_H' : 'RF_POS_V');
+    saved = pickCfg(await api('POST', '/api/settings', f, token));
     writeForm(saved);
-    toast(wifiChanged ? 'Gespeichert – das neue WLAN gilt ab dem nächsten Wartungsmodus' : 'Einstellungen gespeichert');
+    toast(wifiChanged ? 'Saved – the new Wi-Fi applies from the next maintenance mode' : 'Settings saved');
   } catch (e) {
-    toast(`Nicht gespeichert: ${e.message}`);
+    if (!cancelled(e)) toast(`Not saved: ${e.message}`);
     refreshSettings();
   }
 };
 $('#reboot').onclick = async () => {
-  if (!confirm('Modul jetzt neu starten? Die Seite verbindet sich danach von selbst wieder.')) return;
-  try { await api('POST', '/api/reboot'); expectRestart('Modul startet neu …'); }
-  catch (e) { toast(`Neustart fehlgeschlagen: ${e.message}`); }
+  if (!confirm('Restart the module now? The page reconnects by itself afterwards.')) return;
+  try { await api('POST', '/api/reboot'); expectRestart('Module is restarting …'); }
+  catch (e) { toast(`Restart failed: ${e.message}`); }
 };
 $('#factory').onclick = async () => {
-  if (!confirm('Alle Einstellungen auf Werkseinstellungen zurücksetzen? Das WLAN-Passwort wird dabei auch zurückgesetzt.')) return;
-  try { saved = pickCfg(await api('POST', '/api/factory')); writeForm(saved); toast('Werkseinstellungen geladen'); }
-  catch (e) { toast(`Zurücksetzen fehlgeschlagen: ${e.message}`); }
+  if (!confirm('Reset all settings to factory defaults? This also resets the Wi-Fi password.')) return;
+  try {
+    const token = await confirmOnModule('factory', 'Reset all settings');
+    saved = pickCfg(await api('POST', '/api/factory', null, token)); writeForm(saved); toast('Factory defaults loaded');
+  } catch (e) { if (!cancelled(e)) toast(`Reset failed: ${e.message}`); }
 };
 
 // ---------- status: footer, firmware info, countdown ----------
@@ -1697,30 +1899,31 @@ const kb = n => Math.round(n / 1024);
 const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 function fmtBuilt(date, time) {
   const d = new Date(`${date} ${time}`);
-  return isNaN(d) ? `${date}, ${time}` : d.toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
+  return isNaN(d) ? `${date}, ${time}` : d.toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 }
 function applyStatus(s) {
   st = s;
   remaining = s.remaining;
-  $('#connText').textContent = `Verbunden mit „${s.ssid}“ · ${s.ip} · ${s.clients} ${s.clients === 1 ? 'Gerät' : 'Geräte'}`;
+  $('#connText').textContent = `Connected to “${s.ssid}” · ${s.ip} · ${s.clients} ${s.clients === 1 ? 'device' : 'devices'}`;
   $('#conn').className = 'conn ok';
   $('#uptime').textContent = s.uptime >= 3600 ? `${Math.floor(s.uptime / 3600)}:${mmss(s.uptime % 3600).padStart(5, '0')}` : mmss(s.uptime);
   $('#memBar').style.width = Math.round((1 - s.heapFree / s.heapTotal) * 100) + '%';
-  $('#memText').textContent = `${kb(s.heapFree)} / ${kb(s.heapTotal)} KB frei`;
-  $('#memWrap').title = `${kb(s.heapFree)} von ${kb(s.heapTotal)} KB frei`;
+  $('#memText').textContent = `${kb(s.heapFree)} / ${kb(s.heapTotal)} KB free`;
+  $('#memWrap').title = `${kb(s.heapFree)} of ${kb(s.heapTotal)} KB free`;
   $('#footVer').textContent = s.fw; $('#footIdf').textContent = s.idf.replace(/^v?/, 'v'); $('#footChip').textContent = s.chip;
-  $('#wakeText').textContent = s.wake ? `Geweckt: ${s.wake}` : 'Wartungsmodus';
+  $('#defpassBanner').hidden = !s.defpass;
+  $('#wakeText').textContent = s.wake ? `Woken: ${s.wake}` : 'Maintenance mode';
   $('#curVer').innerHTML = `<b>${esc(s.fw)}</b>`;
   $('#curBuilt').textContent = fmtBuilt(s.date, s.time);
   $('#curIdf').textContent = s.idf; $('#curPart').textContent = s.part; $('#curChip').textContent = s.chip;
   $('#dropMax').textContent = `${kb(s.nextSize)} KB`;
   if (s.prev) {
     $('#prevVer').innerHTML = `<b>${esc(s.prev)}</b>`; $('#prevPart').textContent = s.next;
-    $('#prevText').textContent = `Startet das Modul mit ${s.prev} neu. Die aktuelle Version bleibt erhalten und man kann wieder zurück.`;
+    $('#prevText').textContent = `Restarts the module with ${s.prev}. The current version is kept, so you can switch back again.`;
     $('#rollback').disabled = false;
   } else {
-    $('#prevVer').textContent = 'keine'; $('#prevPart').textContent = s.next || '–';
-    $('#prevText').textContent = 'Gibt es erst nach dem ersten Update über diese Seite.';
+    $('#prevVer').textContent = 'none'; $('#prevPart').textContent = s.next || '–';
+    $('#prevText').textContent = 'Only available after the first update through this page.';
     $('#rollback').disabled = true;
   }
   renderCountdown();
@@ -1745,13 +1948,13 @@ function setOnline() {
 }
 function goneToSleep() {
   sleeping = true;
-  setOffline(`Getrennt – das Modul schläft. Zum Wecken den Taster ${saved ? fmtS(saved.maint) : '10 s'} halten.`);
-  toast('Modul schläft – WLAN aus');
+  setOffline(`Disconnected – the module is asleep. Hold the button for ${saved ? fmtS(saved.maint) : '10 s'} to wake it.`);
+  toast('Module asleep – Wi-Fi off');
 }
 // Called after reboot, update or rollback: wait until the module answers again
 function expectRestart(text, expectVer) {
   restarting = { since: Date.now(), expectVer };
-  setOffline(`${text} Die Seite verbindet sich gleich wieder.`);
+  setOffline(`${text} The page reconnects in a moment.`);
 }
 
 let pollTimer = null;
@@ -1771,11 +1974,11 @@ async function poll() {
   } catch (e) {
     fails++;
     if (restarting) {
-      if (Date.now() - restarting.since > REBOOT_TIMEOUT_MS) { restarting = null; setOffline('Modul meldet sich nicht mehr. Ist das WLAN noch verbunden?'); onRestartFailed(); }
+      if (Date.now() - restarting.since > REBOOT_TIMEOUT_MS) { restarting = null; setOffline('Module no longer responds. Is the Wi-Fi still connected?'); onRestartFailed(); }
     } else if (remaining !== null && remaining <= 2) {
       goneToSleep(); return;
     } else if (fails >= 2) {
-      setOffline('Verbindung verloren – versuche es erneut …');
+      setOffline('Connection lost – retrying …');
     }
   }
   pollTimer = setTimeout(poll, restarting ? 1500 : 2000);
@@ -1793,14 +1996,14 @@ document.addEventListener('click', e => { if (!sleepMenu.hidden && !sleepMenu.co
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !sleepMenu.hidden) { setMenu(false); sleepBtn.focus(); } });
 $('#extend').onclick = async () => {
   setMenu(false);
-  try { const j = await api('POST', '/api/extend'); remaining = j.remaining; renderCountdown(); toast('5 Minuten länger wach'); }
-  catch (e) { toast(`Nicht verlängert: ${e.message}`); }
+  try { const j = await api('POST', '/api/extend'); remaining = j.remaining; renderCountdown(); toast('Awake for 5 more minutes'); }
+  catch (e) { toast(`Not extended: ${e.message}`); }
 };
 $('#sleepNow').onclick = async () => {
   setMenu(false);
-  if (!confirm('Modul jetzt schlafen legen? Die Verbindung zu dieser Seite bricht dann ab.')) return;
+  if (!confirm('Put the module to sleep now? This page will lose its connection.')) return;
   try { await api('POST', '/api/sleep'); remaining = 0; renderCountdown(); goneToSleep(); }
-  catch (e) { toast(`Fehlgeschlagen: ${e.message}`); }
+  catch (e) { toast(`Failed: ${e.message}`); }
 };
 
 // ---------- log tools ----------
@@ -1812,13 +2015,13 @@ document.querySelectorAll('#logFilter button').forEach(b => b.onclick = () => {
 });
 $('#follow').onchange = renderLog;
 $('#copyLog').onclick = async () => {
-  try { await navigator.clipboard.writeText(logLines.map(l => l.text).join('\n')); toast('Log kopiert'); }
-  catch { toast('Kopieren nicht möglich'); }
+  try { await navigator.clipboard.writeText(logLines.map(l => l.text).join('\n')); toast('Log copied'); }
+  catch { toast('Copying not possible'); }
 };
 $('#saveLog').onclick = () => {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([logLines.map(l => l.text).join('\n') + '\n'], { type: 'text/plain' }));
-  a.download = 'rfmodul-log.txt'; a.click(); URL.revokeObjectURL(a.href);
+  a.download = 'rfmodule-log.txt'; a.click(); URL.revokeObjectURL(a.href);
 };
 
 // ---------- firmware update ----------
@@ -1826,7 +2029,7 @@ const ESP32C3_CHIP_ID = 5, APP_DESC_MAGIC = 0xABCD5432;
 let picked = null, upload = null;
 const parseVer = v => { const m = String(v).match(/(\d+)\.(\d+)\.(\d+)/); return m ? m.slice(1).map(Number) : null; };
 const cmpVer = (a, b) => { for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] - b[i]; return 0; };
-function navBusy(on) { const b = document.querySelector('#tab-update [data-cat=flash]'); b.classList.toggle('changed', on); b.title = on ? 'Update läuft' : ''; }
+function navBusy(on) { const b = document.querySelector('#tab-update [data-cat=flash]'); b.classList.toggle('changed', on); b.title = on ? 'Update running' : ''; }
 function otaStep(n) {
   ['otaPick', 'otaCheck', 'otaUpload', 'otaReboot'].forEach((id, i) => $('#' + id).hidden = i !== n);
   document.querySelectorAll('#steps li').forEach((li, i) => { li.classList.toggle('on', i === n); li.classList.toggle('done', i < n); });
@@ -1848,26 +2051,26 @@ file.onchange = () => { pick(file.files[0]); file.value = ''; };
 function pickError(msg) { $('#dropErr').hidden = !msg; $('#dropErr').textContent = msg || ''; otaStep(0); }
 async function pick(f) {
   if (!f) return;
-  if (!st) return pickError('Noch keine Verbindung zum Modul.');
+  if (!st) return pickError('Not connected to the module yet.');
   const max = st.nextSize;
-  if (!/\.bin$/i.test(f.name)) return pickError('Das ist keine .bin-Datei. Bitte die Firmware-Datei aus dem Build-Ordner wählen (build/360ti-RF-Modul.bin).');
-  if (f.size > max) return pickError(`Die Datei ist ${kb(f.size)} KB groß, die Partition fasst nur ${kb(max)} KB.`);
+  if (!/\.bin$/i.test(f.name)) return pickError('That is not a .bin file. Please choose the firmware file from the build folder (build/360ti-RF-Modul.bin).');
+  if (f.size > max) return pickError(`The file is ${kb(f.size)} KB, the partition only holds ${kb(max)} KB.`);
   const img = await readImage(f);
-  if (!img) return pickError('Die Datei ist keine ESP-IDF-Firmware.');
-  if (img.chip !== ESP32C3_CHIP_ID) return pickError('Die Firmware ist für einen anderen Chip gebaut, nicht für den ESP32-C3.');
-  if (img.project !== st.project) return pickError(`Die Firmware gehört zu einem anderen Projekt („${img.project}“).`);
+  if (!img) return pickError('The file is not an ESP-IDF firmware.');
+  if (img.chip !== ESP32C3_CHIP_ID) return pickError('The firmware is built for a different chip, not the ESP32-C3.');
+  if (img.project !== st.project) return pickError(`The firmware belongs to a different project (“${img.project}”).`);
   pickError('');
 
   const nv = parseVer(img.version), cv = parseVer(st.fw);
   const c = nv && cv ? cmpVer(nv, cv) : null;
   picked = f; picked.ver = img.version;
   $('#fName').textContent = f.name;
-  $('#fSize').textContent = `${kb(f.size)} KB · ${Math.round(f.size / max * 100)} % der Partition · gebaut ${fmtBuilt(img.date, img.time)}`;
+  $('#fSize').textContent = `${kb(f.size)} KB · ${Math.round(f.size / max * 100)} % of the partition · built ${fmtBuilt(img.date, img.time)}`;
   $('#fVer').textContent = `${st.fw} → ${img.version}`;
   $('#fVer').className = 'ver' + (c === null || c <= 0 ? ' warn' : '');
-  const checks = [['ok', 'Firmware für ESP32-C3'], ['ok', `Projekt ${img.project}`], ['ok', `Passt in die freie Partition (${st.next})`],
-    c === null ? ['warn', `Version „${img.version}“ nicht vergleichbar`]
-    : c > 0 ? ['ok', `Neuere Version (${img.version})`] : ['warn', c === 0 ? `Gleiche Version wie installiert (${img.version})` : `Ältere Version als installiert (${img.version})`]];
+  const checks = [['ok', 'Firmware for ESP32-C3'], ['ok', `Project ${img.project}`], ['ok', `Fits the free partition (${st.next})`],
+    c === null ? ['warn', `Version “${img.version}” cannot be compared`]
+    : c > 0 ? ['ok', `Newer version (${img.version})`] : ['warn', c === 0 ? `Same version as installed (${img.version})` : `Older version than installed (${img.version})`]];
   $('#checks').innerHTML = checks.map(([k, t]) => `<li class="${k}">${esc(t)}</li>`).join('');
   const needOk = c === null || c <= 0;
   $('#olderWrap').hidden = !needOk; $('#olderOk').checked = false;
@@ -1877,13 +2080,16 @@ async function pick(f) {
 $('#olderOk').onchange = () => $('#install').disabled = !$('#olderOk').checked;
 $('#otherFile').onclick = () => { picked = null; otaStep(0); file.click(); };
 $('#install').onclick = async () => {
+  let token;
+  try { token = await confirmOnModule('ota', `Install firmware ${picked.ver}`); }
+  catch (e) { if (!cancelled(e)) toast(e.message); return; }
   otaStep(2); navBusy(true);
-  $('#progress').style.width = '0'; $('#upPct').textContent = '0 %'; $('#upInfo').textContent = 'Starte …';
+  $('#progress').style.width = '0'; $('#upPct').textContent = '0 %'; $('#upInfo').textContent = 'Starting …';
   const t0u = Date.now();
-  upload = uploadFirmware(picked, (sent, total) => {
+  upload = uploadFirmware(picked, token, (sent, total) => {
     const p = sent / total * 100, secs = (Date.now() - t0u) / 1000, rate = sent / Math.max(secs, .1);
     $('#progress').style.width = p + '%'; $('#upPct').textContent = Math.floor(p) + ' %';
-    $('#upInfo').textContent = p >= 100 ? 'Prüfe die Firmware …' : `${kb(sent)} von ${kb(total)} KB · noch etwa ${Math.max(0, Math.ceil((total - sent) / rate))} s`;
+    $('#upInfo').textContent = p >= 100 ? 'Checking the firmware …' : `${kb(sent)} of ${kb(total)} KB · about ${Math.max(0, Math.ceil((total - sent) / rate))} s left`;
   });
   try {
     const j = await upload.promise;
@@ -1891,8 +2097,8 @@ $('#install').onclick = async () => {
     showRebooting(j.ver || picked.ver);
   } catch (e) {
     upload = null; navBusy(false);
-    if (e.message === 'abgebrochen') { toast('Update abgebrochen – nichts verändert'); otaStep(1); }
-    else { otaStep(1); toast(`Update fehlgeschlagen: ${e.message}`); $('#checks').insertAdjacentHTML('beforeend', `<li class="warn">${esc('Fehlgeschlagen: ' + e.message)}</li>`); }
+    if (e.message === 'aborted') { toast('Update cancelled – nothing changed'); otaStep(1); }
+    else { otaStep(1); toast(`Update failed: ${e.message}`); $('#checks').insertAdjacentHTML('beforeend', `<li class="warn">${esc('Failed: ' + e.message)}</li>`); }
   }
 };
 $('#cancelUp').onclick = () => upload && upload.abort();
@@ -1901,38 +2107,39 @@ const REBOOT_TIMEOUT_MS = 3 * 60 * 1000;
 function rebootState(s) { const r = $('.reboot'); r.classList.remove('booting', 'ok', 'rrod'); r.classList.add(s); }
 function showRebooting(expectVer) {
   otaStep(3); rebootState('booting'); $('#otaDone').hidden = true;
-  $('#rbTitle').textContent = 'Modul startet neu …'; $('#rbText').textContent = 'Die Seite verbindet sich gleich automatisch wieder.';
-  expectRestart('Modul startet neu …', expectVer);
+  $('#rbTitle').textContent = 'Module is restarting …'; $('#rbText').textContent = 'The page reconnects automatically in a moment.';
+  expectRestart('Module is restarting …', expectVer);
 }
 function onRestarted(s, r) {
-  toast('Wieder verbunden');
+  toast('Reconnected');
   loadSettings();
   if (!r.expectVer) return;
   navBusy(false);
   document.querySelectorAll('#steps li').forEach(li => { li.classList.remove('on'); li.classList.add('done'); });
-  $('#otaDone').textContent = 'Fertig'; $('#otaDone').hidden = false;
+  $('#otaDone').textContent = 'Done'; $('#otaDone').hidden = false;
   if (s.fw === r.expectVer) {
-    rebootState('ok'); $('#rbTitle').textContent = `Firmware ${s.fw} läuft`; $('#rbText').textContent = 'Wieder verbunden. Das Update war erfolgreich.';
+    rebootState('ok'); $('#rbTitle').textContent = `Firmware ${s.fw} is running`; $('#rbText').textContent = 'Reconnected. The update was successful.';
   } else {
-    rebootState('rrod'); $('#rbTitle').textContent = `Es läuft weiter ${s.fw}`;
-    $('#rbText').textContent = `Version ${r.expectVer} ist nicht sauber gestartet, das Modul hat die vorherige Firmware wieder geladen. Das Log zeigt mehr.`;
+    rebootState('rrod'); $('#rbTitle').textContent = `Still running ${s.fw}`;
+    $('#rbText').textContent = `Version ${r.expectVer} did not start properly, so the module went back to the previous firmware. The log shows more.`;
   }
 }
 function onRestartFailed() {
   navBusy(false);
-  rebootState('rrod'); $('#rbTitle').textContent = 'Das Modul meldet sich nicht mehr';
-  $('#rbText').textContent = 'Seit 3 Minuten keine Antwort. Mit dem WLAN des Moduls neu verbinden; sonst Strom kurz trennen – startet die neue Firmware nicht sauber, kehrt das Modul von selbst zur vorherigen Version zurück.';
-  $('#otaDone').textContent = 'Zurück'; $('#otaDone').hidden = false;
+  rebootState('rrod'); $('#rbTitle').textContent = 'The module no longer responds';
+  $('#rbText').textContent = 'No answer for 3 minutes. Reconnect to the module\'s Wi-Fi; otherwise briefly cut the power – if the new firmware doesn\'t start properly, the module returns to the previous version by itself.';
+  $('#otaDone').textContent = 'Back'; $('#otaDone').hidden = false;
 }
 $('#otaDone').onclick = () => { $('#progress').style.width = '0'; otaStep(0); };
 $('#rollback').onclick = async () => {
   if (!st || !st.prev) return;
-  if (!confirm(`Zur vorherigen Version ${st.prev} zurückwechseln? Das Modul startet dafür neu.`)) return;
+  if (!confirm(`Switch back to the previous version ${st.prev}? The module restarts to do this.`)) return;
   try {
-    await api('POST', '/api/rollback');
+    const token = await confirmOnModule('rollback', `Switch back to ${st.prev}`);
+    await api('POST', '/api/rollback', null, token);
     showCat('flash', document.querySelector('#tab-update .settings')); navBusy(true);
     showRebooting(st.prev);
-  } catch (e) { toast(`Zurückwechseln fehlgeschlagen: ${e.message}`); }
+  } catch (e) { if (!cancelled(e)) toast(`Switching back failed: ${e.message}`); }
 };
 
 // ---------- start ----------
